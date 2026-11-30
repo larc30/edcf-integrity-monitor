@@ -2057,14 +2057,12 @@ function openProjectEdit(pid) {
   modal(`<h2>${isNew ? "사업 등록" : "사업 수정"}</h2>
     <form id="pjEditForm" class="form pjf" autocomplete="off">
       <div class="pjf-l">
-        <div class="row r12">
-          <label>수원국<select name="country"><option value="">선택</option>${countries.map(([k, v]) => `<option value="${k}" ${p.country === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
-          <label>사업명<input name="name" value="${esc(p.name)}" required></label>
-        </div>
         <div class="row">
+          <label>수원국<select name="country"><option value="">선택</option>${countries.map(([k, v]) => `<option value="${k}" ${p.country === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
           <label>담당 팀<select name="team" ${isSuper() ? "" : "disabled"}>${Object.entries(TEAMS).map(([k, v]) => `<option value="${k}" ${(p.team || myTeam()) === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
-          <label>담당자<select name="owner">${ownerOpts(p.team || myTeam(), p.owner)}</select></label>
         </div>
+        <label>사업명<input name="name" value="${esc(p.name)}" required></label>
+        <label>담당자<select name="owner">${ownerOpts(p.team || myTeam(), p.owner)}</select></label>
         <div class="pjf-site">사업지</div>
         <label class="city-box">도시<input name="city" placeholder="도시 이름으로 찾기" autocomplete="off"><div class="city-sug hidden" id="citySug"></div></label>
         <div class="row">
@@ -2072,11 +2070,10 @@ function openProjectEdit(pid) {
           <label>지도에 보일 이름<input name="site_en" placeholder="Dhaka" value="${esc(p.site_en || "")}"></label>
         </div>
         <div id="zoneBox" class="zone-box"></div>
-        ${isNew ? "" : `<label class="check pjf-done"><input type="checkbox" name="done" ${live(p) ? "" : "checked"}> 사업 완료</label>`}
+        <div class="site-f">${isNew ? "" : `<label class="check pjf-done"><input type="checkbox" name="done" ${live(p) ? "" : "checked"}> 사업 완료</label>`}<span class="small" id="siteState"></span><button type="button" class="btn sm ghost" id="siteClear">핀 지우기</button></div>
       </div>
       <div class="pjf-r">
         <div id="sitePick" class="site-pick"></div>
-        <div class="site-f"><span class="muted small" id="siteState"></span><button type="button" class="btn sm ghost" id="siteClear">핀 지우기</button></div>
       </div>
       <div class="actions">${isNew ? "" : `<button type="button" class="btn ghost danger" id="pjDelete" style="margin-right:auto">사업 삭제</button>`}<button class="btn primary">${isNew ? "등록" : "저장"}</button></div>
     </form>`);
@@ -2099,7 +2096,17 @@ function openProjectEdit(pid) {
       ${lvs.map((lv) => `<option value="${lv}" ${zoneSel === String(lv) ? "selected" : ""}>${esc(AL[lv])}: ${esc(zs.filter((z) => z.lv === lv).map((z) => z.text).join(" / ").slice(0, 70))}</option>`).join("")}</select></label>`;
     box.querySelector("select").onchange = (e) => { zoneSel = e.target.value; };
   };
-  const showSite = () => { $("#siteClear").style.visibility = site.lat == null ? "hidden" : ""; const g = site.lat == null && projectPoint({ name: f0.name.value, country: f0.country.value }); $("#siteState").textContent = site.lat == null ? (g && g.how !== "국가 중심" ? `핀 없음 · 사업명의 ${g.how} 기준` : "핀 없음") : `핀 ${site.lat.toFixed(3)}, ${site.lng.toFixed(3)}`; showZone(); };
+  const showSite = () => { $("#siteClear").style.visibility = site.lat == null ? "hidden" : ""; const g = site.lat == null && projectPoint({ name: f0.name.value, country: f0.country.value }); const st = $("#siteState"); st.className = "small muted"; st.textContent = site.lat == null ? (g && g.how !== "국가 중심" ? `핀 없음 · 사업명의 ${g.how} 기준` : "핀 없음") : ""; showZone(); checkSite(); };
+  // 핀이 고른 수원국 밖이면 바로 알림 (저장 때의 확인 창은 그대로)
+  let chkN = 0;
+  const checkSite = async () => {
+    const n = ++chkN, cc = f0.country.value;
+    if (site.lat == null || !cc) return;
+    const off = await siteMismatch(cc, [site.lat, site.lng]);
+    const st = $("#siteState");
+    if (n !== chkN || !st || !st.isConnected || site.lat == null || !off) return;
+    st.className = "small warn-t"; st.textContent = `핀이 ${COUNTRY[cc] || cc} 밖${off.near ? ` · ${off.near}` : ""}`;
+  };
   let pk = null; // 지도 라이브러리를 받은 뒤에 사업지 지도를 붙임
   const picker = { set: (v) => pk?.set(v), country: (c, move) => pk?.country(c, move), clear: () => pk?.clear() };
   ensureGeoLibs().then((ok) => { const el = $("#sitePick"); if (ok && el && el.isConnected) pk = mountSitePicker(el, { ...site, country: f0.country.value || p.country }, (lat, lng) => { site.lat = +lat.toFixed(4); site.lng = +lng.toFixed(4); f0.ll.value = `${site.lat}, ${site.lng}`; showSite(); autoCountry(); }); });
@@ -2109,9 +2116,12 @@ function openProjectEdit(pid) {
   const cityHits = (q) => {
     if (!q) return [];
     const st = (k, v) => normC(k).startsWith(q) || normC(v[2]).startsWith(q);
-    const own = Object.entries(GEO_CITY).filter(([k, v]) => normC(k).includes(q) || normC(v[2]).includes(q) || (v[3] && normC(v[3]).includes(q))).sort((x, y) => st(y[0], y[1]) - st(x[0], x[1])).slice(0, 8);
+    const cc0 = f0.country.value;
+    const own = Object.entries(GEO_CITY).filter(([k, v]) => normC(k).includes(q) || normC(v[2]).includes(q) || (v[3] && normC(v[3]).includes(q)))
+      .filter(([, v]) => { const c = cc0 && ccAt(v, 60); return !c || c === cc0; }) // 수원국을 골랐으면 그 나라 도시만
+      .sort((x, y) => st(y[0], y[1]) - st(x[0], x[1])).slice(0, 8);
     if (own.length >= 8 || !cityDb || q.length < 2) return own;
-    const seen = new Set(own.map(([, v]) => normC(v[2]))), cc0 = f0.country.value, more = [];
+    const seen = new Set(own.map(([, v]) => normC(v[2]))), more = [];
     for (const cc of cc0 ? [cc0] : Object.keys(cityDb).filter((k) => k !== "_src")) {
       for (const r of cityDb[cc] || []) {
         const en = normC(r[0]);
@@ -2125,13 +2135,16 @@ function openProjectEdit(pid) {
     return [...own, ...more.slice(0, 8 - own.length)];
   };
   // 수원국을 아직 안 골랐으면 사업지(도시·좌표·지도 핀)로 채움: 고른 도시의 나라, 없으면 핀에서 가장 가까운 도시(100km 안)의 나라
+  // 그 자리에서 가장 가까운 도시(km 안)의 나라. 도시 목록을 아직 안 받았으면 null
+  const ccAt = (ll, km) => {
+    if (!cityDb) return null;
+    const r = Math.PI / 180; let bd = km, cc = null;
+    for (const k of Object.keys(cityDb)) { if (k === "_src") continue; for (const c of cityDb[k]) { if (Math.abs(c[1] - ll[0]) > 1) continue; const x = Math.sin((c[1] - ll[0]) * r / 2) ** 2 + Math.cos(ll[0] * r) * Math.cos(c[1] * r) * Math.sin((c[2] - ll[1]) * r / 2) ** 2, d = 12742 * Math.asin(Math.sqrt(x)); if (d < bd) { bd = d; cc = k; } } }
+    return cc;
+  };
   const autoCountry = async (cc) => {
     if (f0.country.value) return;
-    if (!cc && site.lat != null) {
-      await loadCityDb();
-      const ll = [site.lat, site.lng], r = Math.PI / 180; let bd = 100;
-      for (const k of Object.keys(cityDb || {})) { if (k === "_src") continue; for (const c of cityDb[k]) { if (Math.abs(c[1] - ll[0]) > 1) continue; const x = Math.sin((c[1] - ll[0]) * r / 2) ** 2 + Math.cos(ll[0] * r) * Math.cos(c[1] * r) * Math.sin((c[2] - ll[1]) * r / 2) ** 2, d = 12742 * Math.asin(Math.sqrt(x)); if (d < bd) { bd = d; cc = k; } } }
-    }
+    if (!cc && site.lat != null) { await loadCityDb(); if (site.lat != null) cc = ccAt([site.lat, site.lng], 100); }
     if (!cc || !COUNTRY[cc] || f0.country.value || !f0.isConnected) return;
     f0.country.value = cc; picker.country(cc, false); zoneSel = ""; showZone();
   };
@@ -2170,10 +2183,17 @@ function openProjectEdit(pid) {
   f0.ll.onchange = () => {
     const m = f0.ll.value.match(/(-?\d+(?:\.\d+)?)[^\d-]+(-?\d+(?:\.\d+)?)/);
     if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) return toast("좌표를 읽지 못했습니다. 예: 23.81, 90.41");
+    f0.city.value = ""; // 좌표를 직접 넣으면 앞서 고른 도시 이름은 지움
     picker.set([+m[1], +m[2]]);
   };
-  f0.country.onchange = () => { picker.country(f0.country.value, site.lat == null); zoneSel = ""; showZone(); };
-  $("#siteClear").onclick = () => { site.lat = site.lng = null; f0.ll.value = ""; picker.clear(); showSite(); };
+  const clearSite = () => { site.lat = site.lng = null; f0.ll.value = ""; f0.city.value = ""; f0.site_en.value = ""; picker.clear(); showSite(); };
+  f0.country.onchange = async () => {
+    const cc = f0.country.value;
+    zoneSel = ""; showZone();
+    if (cc && site.lat != null && await siteMismatch(cc, [site.lat, site.lng]) && f0.country.value === cc) clearSite(); // 다른 나라에 찍힌 핀은 지움
+    if (f0.country.value === cc) { picker.country(cc, site.lat == null); checkSite(); }
+  };
+  $("#siteClear").onclick = clearSite;
   $("#pjEditForm").onsubmit = async (ev) => {
     ev.preventDefault();
     const fd = Object.fromEntries(new FormData(ev.target));
