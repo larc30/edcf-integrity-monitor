@@ -61,13 +61,6 @@ def where(name: str, field: str, op: str, value) -> list[dict]:
     return out
 
 
-def known_keys(company_id: str) -> set[str]:
-    q = db().collection("findings").where(filter=FieldFilter("company_id", "==", company_id)).select(["dedup_key"])
-    out = {d.get("dedup_key") for d in q.stream()}
-    _count(len(out))
-    return out
-
-
 def _finding_doc(company: dict, f: dict) -> tuple[str, dict]:
     doc_id = f"{company['id']}_{f['dedup_key']}".replace("/", "_")[:1400]
     now = now_kst()
@@ -81,11 +74,6 @@ def _finding_doc(company: dict, f: dict) -> tuple[str, dict]:
         "first_seen_ms": int(now.timestamp() * 1000),
         "reported_at": None,
     }
-
-
-def add_finding(company: dict, f: dict) -> None:
-    doc_id, data = _finding_doc(company, f)
-    db().collection("findings").document(doc_id).set(data)
 
 
 def add_findings(company: dict, items: list[dict]) -> None:

@@ -20,6 +20,7 @@ import time
 
 from . import report, scanner, store
 from .sources import dart
+from .textutil import err_text
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("monitor")
@@ -31,6 +32,51 @@ for _name in ("httpx", "httpx2", "httpcore", "urllib3", "anthropic"):
 def _pub(res: dict) -> dict:
     """메일 결과를 공개 로그용으로: 받는 사람 주소 대신 인원수만"""
     return {"subject": res.get("subject"), "items": res.get("items"), "test": res.get("test"), "recipients": len(res.get("to") or [])}
+
+
+def _where(e: Exception) -> str:
+    """공개 로그용: 오류 종류와 난 자리(파일:줄)만. 오류 문구에는 업체 이름·메일 주소·주소에 든 키가 섞일 수 있어 남기지 않음"""
+    import traceback
+    tb = traceback.extract_tb(e.__traceback__)[-3:]
+    return f"{type(e).__name__} @ " + " < ".join(f"{os.path.basename(f.filename)}:{f.lineno}" for f in reversed(tb))
+
+
+def _bg(fn):
+    """다른 일과 같이 돌릴 일을 뒤에서 시작 → (스레드, 오류 목록)"""
+    err: list = []
+
+    def run():
+        try:
+            fn()
+        except Exception as e:  # 한도 초과는 _join 에서 다시 올림
+            err.append(e)
+    th = threading.Thread(target=run, daemon=True)
+    th.start()
+    return th, err
+
+
+def _join(job, what: str, timeout: float = 600) -> None:
+    """뒤에서 돌린 일이 끝나기를 기다림. 실패해도 계속(종류만 로그), Firestore 한도 초과만 다시 올림"""
+    th, err = job
+    th.join(timeout=timeout)
+    if th.is_alive():
+        log.warning("%s: 아직 끝나지 않아 기다리지 않음", what)
+    for e in err:
+        if _quota_exceeded(e):
+            raise e
+        log.warning("%s 실패: %s", what, type(e).__name__)
+
+
+def _throttled(write, gap: float = 2.0):
+    """진행 상황은 2초에 한 번만 적음 (업체마다 적으면 Firestore 쓰기만큼 스캔이 늦어짐). 처음과 끝은 항상"""
+    last = [0.0]
+
+    def progress(done, total, current):
+        if 0 < done < total and time.time() - last[0] < gap:
+            return
+        last[0] = time.time()
+        write(done, total, current)
+    return progress
 
 
 def sync_dart() -> int:
@@ -69,7 +115,7 @@ def log_counts() -> None:
         log.info("데이터: 업체 %d곳 · 사업 %d개 · EDCF 명단 %d건 · 이슈 %d건",
                  cnt("companies"), cnt("projects"), cnt("edcf_sanctions"), cnt("findings"))
     except Exception as e:
-        log.warning("건수 확인 실패: %s", e)
+        log.warning("건수 확인 실패: %s", type(e).__name__)
 
 
 def update_geo() -> None:
@@ -108,15 +154,13 @@ def process_queue() -> int:
         scope = "all" if everyone else ("linked+" if names else "linked") if linked else "linked"
         light = linked and not everyone and not any(r.get("task") == "daily" for r in scans)
         full = everyone or any(r.get("task") == "daily" for r in scans)  # 수원국 수집을 함께 하는 것은 아침 스캔 · 전체 업체 스캔만 (업체 화면의 [지금 스캔]은 업체만, 수원국은 수원국 화면의 [지금 스캔] = task geo)
-        last = {"p": 0.0, "s": 0.0, "stop": False}
+        last = {"s": 0.0, "stop": False}
 
-        def progress(done, total, current):
-            if 0 < done < total and time.time() - last["p"] < 2:
-                return
-            last["p"] = time.time()
+        def _progress(done, total, current):
             data = {"progress": {"done": done, "total": total, "current": current, "at": store.now_str()}}
             store.update_many("requests", {r["id"]: data for r in scans})
             store.update("meta", "progress", {**data["progress"], "running": done < total})
+        progress = _throttled(_progress)
 
         def should_stop():
             if last["stop"] or time.time() - last["s"] < 3:
@@ -134,21 +178,11 @@ def process_queue() -> int:
 
         try:
             # 아침 스캔 · 전체 업체 스캔은 업체·수원국을 함께: 수원국 수집은 업체 스캔과 동시에 돌림
-            geo_err, geo_th = [], None
-            if full:
-                def _geo():
-                    try:
-                        update_geo()
-                    except Exception as e:  # 한도 초과는 아래에서 다시 올림
-                        geo_err.append(e)
-                geo_th = threading.Thread(target=_geo, daemon=True)
-                geo_th.start()
+            geo_job = _bg(update_geo) if full else None
             res = scanner.run_scan(names, progress=progress, should_stop=should_stop, scope=scope, light=light)
             report.save_preview()
-            if geo_th:
-                geo_th.join(timeout=300)
-                if geo_err:
-                    raise geo_err[0]
+            if geo_job:
+                _join(geo_job, "수원국 정보", 300)
             summary = {k: res.get(k) for k in ("companies", "fetched", "candidates", "new_findings", "levels", "auto_same", "official", "cleaned", "google_skipped", "google", "seconds")}
             summary["errors"] = len(res.get("errors") or [])
             log.info("스캔 결과(요청): %s", json.dumps(summary, ensure_ascii=False))  # 업체 이름 없이 건수만
@@ -158,9 +192,9 @@ def process_queue() -> int:
                 else:
                     finish(r, True, summary)
         except Exception as e:
-            log.exception("스캔 실패")
+            log.error("스캔 실패: %s", _where(e))  # 내용은 요청 문서(result.error)에
             for r in scans:
-                finish(r, False, {"error": str(e)[:300]})
+                finish(r, False, {"error": err_text(e)})
 
     for r in reqs:
         task = r.get("task")
@@ -168,8 +202,8 @@ def process_queue() -> int:
             if task == "daily":
                 try:
                     report.send()
-                except Exception as e:
-                    log.warning("리포트 발송 실패: %s", e)
+                except Exception as e:  # 오류 문구에 받는 사람 주소가 들어갈 수 있어 종류만
+                    log.warning("리포트 발송 실패: %s", type(e).__name__)
             continue
         try:
             if task == "report-test":
@@ -200,8 +234,8 @@ def process_queue() -> int:
                 raise RuntimeError(f"알 수 없는 작업: {task}")
             finish(r, True, {k: v for k, v in res.items() if k in ("items", "subject", "count", "test", "filled", "choose", "none", "cands")})
         except Exception as e:
-            log.exception("요청 처리 실패: %s", task)
-            finish(r, False, {"error": str(e)[:300]})
+            log.error("요청 처리 실패: %s · %s", task, _where(e))
+            finish(r, False, {"error": err_text(e)})
     return 0
 
 
@@ -218,7 +252,7 @@ def main() -> int:
             try:
                 store.update("meta", "status", {"last_tick_at": store.now_str()})
             except Exception as e:
-                log.warning("tick 기록 실패: %s", e)
+                log.warning("tick 기록 실패: %s", type(e).__name__)
         return process_queue()
 
     if a.task == "dart":
@@ -237,13 +271,10 @@ def main() -> int:
             log.info("오늘 아침 자동 실행은 이미 끝났습니다 (%s) → 건너뜀", last)
             return 0
 
+    # 아침 실행: DART 기업목록 받기(3분 남짓)와 수원국 수집은 업체 스캔과 같이 돌림 (예전에는 차례로 해서 그만큼 더 걸렸음)
+    jobs = []
     if a.task == "daily":
-        try:
-            log.info("DART 기업목록 갱신: %d개", refresh_dart_master())
-        except Exception as e:
-            if _quota_exceeded(e):
-                raise
-            log.warning("DART 기업목록 갱신 실패: %s", type(e).__name__)
+        jobs.append((_bg(lambda: log.info("DART 기업목록 갱신: %d개", refresh_dart_master())), "DART 기업목록 갱신"))
 
     if a.task in ("daily", "scan"):
         try:  # 등급 기준을 바꾼 뒤 한 번만: 예전 판정 다시 (건수만 로그)
@@ -256,8 +287,10 @@ def main() -> int:
                 raise
             log.warning("재판정 실패: %s", type(e).__name__)
         only = [x for x in a.companies.split(",") if x.strip()] or None
+        if a.task == "daily" or not only:  # 수원국 수집: 아침 스캔 · 전체 업체 스캔
+            jobs.append((_bg(update_geo), "수원국 정보"))
         # daily = 진행 중 사업에 연결된 업체 / scan = 적은 업체만, 안 적으면 등록된 모든 업체
-        res = scanner.run_scan(only, scope="linked" if a.task == "daily" or only else "all", progress=lambda d, t, c: store.update("meta", "progress", {"done": d, "total": t, "current": c, "running": d < t, "at": store.now_str()}))
+        res = scanner.run_scan(only, scope="linked" if a.task == "daily" or only else "all", progress=_throttled(lambda d, t, c: store.update("meta", "progress", {"done": d, "total": t, "current": c, "running": d < t, "at": store.now_str()})))
         # 공개 로그: 건수만 (오류 내용·업체 이름은 Firestore 실행 기록에만 — 대시보드 설정 > 고급에서 확인)
         log.info("스캔 결과: %s", json.dumps({k: res.get(k) for k in ("companies", "fetched", "candidates", "new_findings", "auto_same", "official", "cleaned", "sweep_articles", "google_skipped", "google", "levels", "seconds", "analyzer")} | {"errors": len(res.get("errors") or [])}, ensure_ascii=False))
         if a.task == "daily":  # 예약(매일) 실행이 실제로 돌았는지 대시보드에서 확인하기 위함
@@ -269,7 +302,7 @@ def main() -> int:
                 if r.get("task") == "scan" and (not only or (r.get("companies") or "").strip() in only):
                     store.update("requests", r["id"], {"status": "done", "finished_at": store.now_str(), "result": summary})
         except Exception as e:
-            log.warning("요청 상태 갱신 실패: %s", e)
+            log.warning("요청 상태 갱신 실패: %s", type(e).__name__)
 
     if a.task == "check":
         from . import conncheck
@@ -277,10 +310,19 @@ def main() -> int:
         log.info("연결 확인: %d/%d 정상", res["ok"], res["total"])
         return 0
 
-    if a.task in ("daily", "geo") or (a.task == "scan" and not a.companies.strip()):
+    for job, what in jobs:  # 메일·미리보기는 수원국 정보까지 받은 뒤에
+        _join(job, what)
+    if a.task == "daily":  # 방금 받은 기업목록으로 업체명 변경을 한 번 더 확인
+        try:
+            scanner.recheck_names()
+        except Exception as e:
+            if _quota_exceeded(e):
+                raise
+            log.warning("업체명 변경 확인 실패: %s", type(e).__name__)
+
+    if a.task == "geo":
         update_geo()
-        if a.task == "geo":
-            return 0
+        return 0
 
     if a.task in ("daily", "scan", "preview"):
         log.info("리포트 미리보기: %s", report.save_preview())
@@ -299,8 +341,8 @@ def main() -> int:
         try:
             log.info("리포트 발송: %s", _pub(report.send()))
         except Exception as e:
-            store.log_run("report", False, {"error": str(e)})
-            log.error("리포트 발송 실패: %s", e)
+            store.log_run("report", False, {"error": err_text(e)})
+            log.error("리포트 발송 실패: %s", type(e).__name__)  # 오류 문구에 받는 사람 주소가 들어갈 수 있어 종류만
             return 1 if a.task == "report" else 0
     return 0
 

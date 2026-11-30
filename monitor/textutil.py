@@ -11,19 +11,13 @@ _CORP_SUFFIXES = [
     "co., ltd.", "co.,ltd.", "co. ltd.", "co ltd", "company limited", "limited", "ltd.", "ltd",
     "corporation", "corp.", "corp", "inc.", "inc", "llc", "plc", "gmbh", "s.a.", "(persero)", "persero", "tbk",
 ]
-_RANK_RE = re.compile(r"\(\s*\d+\s*순위\s*\)")
+_URL_QUERY = re.compile(r"(https?://[^\s'\"?]+)\?[^\s'\"]*")
 
 
-def clean_display_name(raw: str) -> tuple[str, int | None]:
-    """'포스코 인터내셔널(1순위)' -> ('포스코 인터내셔널', 1)"""
-    rank = None
-    m = re.search(r"\(\s*(\d+)\s*순위\s*\)", raw)
-    if m:
-        rank = int(m.group(1))
-    name = _RANK_RE.sub("", raw)
-    for s in ["주식회사", "(주)", "㈜"]:
-        name = name.replace(s, "")
-    return re.sub(r"\s+", " ", name).strip(), rank
+def err_text(e, limit: int = 300) -> str:
+    """오류 문구에서 주소의 '?' 뒤(인증키·사업자번호·검색어)를 뗌.
+    실행 기록·업체 검사 결과는 등록 계정 모두가 보는 곳이라, 주소에 든 키가 그대로 남으면 안 됨"""
+    return _URL_QUERY.sub(r"\1", str(e)).split("\nFor more information")[0][:limit]
 
 
 def norm(name: str) -> str:

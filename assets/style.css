@@ -802,7 +802,7 @@ label.check input { width: auto; accent-color: var(--accent); }
 .corow:hover .upbtn, .upbtn:focus-visible { opacity: 1; }
 .upbtn:hover { background: var(--accent-soft); color: var(--accent-2); }
 @media (hover: none) { .upbtn { opacity: .7; } }
-.pbox-foot .pf-act { display: flex; gap: 2px; margin-left: auto; }
+
 .edcf-bad { padding: 12px 14px; border-radius: 12px; background: var(--red-bg); border: 1px solid color-mix(in srgb, var(--red) 35%, transparent); font-size: var(--fs-sm); line-height: 1.6; }
 .edcf-bad b { color: var(--red); }
 /* v26: 설정 오른쪽 열(메일·계정·EXIMIIS) */
@@ -1647,8 +1647,7 @@ body:not(.role-super) .super-only { display: none !important; }
 #issuesCard h2 .guide-btn svg { width: 1.05em; height: 1.05em; color: var(--accent, #9b87ff); }
 #issuesCard h2 .guide-btn:hover { background: color-mix(in srgb, var(--accent, #7c5cff) 38%, transparent); }
 :root[data-theme="light"] #issuesCard h2 .guide-btn { background: color-mix(in srgb, var(--accent, #6d4cff) 12%, #fff); color: #3b2a99; }
-.guide-new { font-style: normal; font-size: .72em; font-weight: 800; letter-spacing: .02em; padding: .05em .45em; border-radius: 999px;
-  background: #FF5A5F; color: #fff; margin-left: .15em; }
+
 #issuesCard h2 .guide-btn b { font-weight: inherit; }
 /* 이슈 카드가 좁으면(노트북·큰 글자) 가이드 버튼을 '가이드'로 줄이고 NEW 를 숨겨 기간 버튼이 한 줄에 남게 */
 #issuesCard { container-type: inline-size; }
@@ -2107,7 +2106,7 @@ html:has(#modalBg.open), html:has(#drawerBg.open) { overflow: hidden; }
 .pjf .zone-box { margin-top: 0; }
 .pjf .pjf-done { margin-top: auto; padding-top: 6px; align-items: center; font-size: var(--fs-sm); }
 .pjf .pjf-done input { margin-top: 0; }
-.form .row.r12 { grid-template-columns: 1fr 2fr; }
+
 @media (max-width: 760px) { .form.pjf { grid-template-columns: 1fr; } .pjf .site-pick { min-height: 260px; } }
 .site-pick:focus, .site-pick:focus-visible { outline: none; }
 .drawer .d-sec .empty.small { padding: 10px 0; text-align: left; }
@@ -2672,7 +2671,7 @@ html:has(#modalBg.open), html:has(#drawerBg.open) { overflow: hidden; }
   .dash:not(.geo-dash) .d-risk { align-self: stretch; }
   .dash:not(.geo-dash) .radar { max-width: min(100%, 430px); }
 }
-.guide-new { font-size: var(--fs-xs); padding: 0 .4em; }
+
 /* 왼쪽 칸 (2026-11-25): 업체 등급 카드는 수원국 등급 카드와 같은 높이 · 최근 7일은 따로 카드(남는 높이를 채움) · 범례는 그래프 아래 */
 .dash:not(.geo-dash) .d-risk .risk-card { flex: 0 0 auto; }
 #kboard { padding-bottom: 16px; }
@@ -2999,9 +2998,9 @@ html:has(#modalBg.open), html:has(#drawerBg.open) { overflow: hidden; }
 #kboard .rk-lv, #gboard .rk-lv { font-size: var(--fs-lg); }
 #refWrap > summary, #doneWrap > summary { font-size: var(--fs-base); font-weight: 550; color: var(--text-2); }
 /* 사업 관리 목록의 수정 = 연필 아이콘 버튼 (2026-11-27: 줄마다 '수정' 글자 버튼이 되풀이돼 무거움) */
-.pl-edit { width: var(--h-s); height: var(--h-s); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-s); background: var(--soft); color: var(--text-2); cursor: pointer; }
-.pl-edit svg { width: 15px; height: 15px; }
-.pl-edit:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+
+
+
 /* ===== 설정 > 고급 3차 (2026-11-27 사용자: '오른쪽 공백 · 배지 앞 점 · 확인 필요가 삐뚤 · 제목과 버튼이 붙음 · 글씨 작고 칸끼리 붙어 보임') =====
    요금 = 같은 폭 칸 세 개(합계 · Claude AI · Firebase DB: 이름 · 금액 · 막대 · 두 줄), 줄 글자는 계정 목록과 같은 크기(fs-base · 줄 높이 2.5rem), 상태 배지는 점 없이 */
 .adv-card .badge::before { display: none; }
@@ -3046,14 +3045,14 @@ html:has(#modalBg.open), html:has(#drawerBg.open) { overflow: hidden; }
 #fMoreBtn .chev { font-size: var(--fs-xs); }
 .stage-sel, .stage-sel.on { height: var(--h-s); } /* 글자·폭은 그대로: 키우면 업체 이름이 더 잘림 */
 
-.pbox-foot .pf-act { gap: 6px; }
+
 .bd-co { min-height: var(--h-m); box-sizing: border-box; }
 .co-top { margin-bottom: 12px; }
 /* 사업 관리 목록: 연필은 사업명 바로 옆 (2026-11-27 사용자) → 오른쪽의 수정 칸은 없앰 */
 .pl-row { grid-template-columns: minmax(0, 1fr) 7em 7.5em 17.5em 9em 1.4em; }
 .pl-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pl-nt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pl-name .tag { margin-left: 0; flex: none; } .pl-name .pl-edit { flex: none; }
+.pl-name .tag { margin-left: 0; flex: none; }
 @media (max-width: 1200px) { .pl-row { grid-template-columns: minmax(0, 1fr) 6em 15em 7em 1.4em; } }
 @media (max-width: 760px) { .pl-row { grid-template-columns: minmax(0, 1fr) auto 1.4em; } }
 /* 이번 달 요금: 합계는 위 한 줄(요약 · 강조색 옅은 면), 그 아래 항목 칸 두 개 (2026-11-27 사용자: '세 칸이 같은 레벨로 보임') */
@@ -3114,7 +3113,7 @@ html:has(#modalBg.open), html:has(#drawerBg.open) { overflow: hidden; }
 .ibtn.del:hover { background: var(--red-bg); color: var(--red); }
 #coEngs .ce-ic.del { background: var(--soft); color: var(--text-2); }
 #coEngs .ce-ic.del:hover { background: var(--red-bg); color: var(--red); }
-.pbox-foot .pf-act { gap: 6px; }
+
 .corow .ibtn { margin-left: 6px; }
 /* 윗줄 높이 3차 (2026-11-27 사용자: '지도 아래를 아예 안 줄인 건가'): 두 화면 윗줄 38.9rem → 37.5rem (처음 40.5rem 에서 48px 줄임 · 600px).
    자리를 내려고 수원국 이벤트 요약 줄을 낮추고, 업체 화면은 레이더 칸 여백과 최근 7일 그래프 높이를 조금 줄임 (레이더 365px 은 그대로) */
@@ -3178,7 +3177,7 @@ html:not(.lite) .rdot.red::before { animation: geoSpin 7s linear infinite, ringB
 .pjf .pjf-l .site-f #siteClear { margin-left: auto; }
 
 /* 사업 관리 목록: 연필 옆 휴지통 (카드 보기와 같은 두 버튼) */
-.pl-name .pl-del { flex: none; margin-left: -2px; }
+
 
 /* 사업 관리 (2026-11-30): 연필·휴지통을 빼고 사업명을 누르면 수정 창(삭제는 그 창에서만), 목록 줄 끝에는 펼치기 버튼 */
 button.pl-nt { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }

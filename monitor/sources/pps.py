@@ -38,7 +38,6 @@ _gate = threading.Semaphore(2)  # 조달청 API는 한꺼번에 많이 부르면
 
 def _call(op: str, params: dict) -> list[dict]:
     """응답 지연·일시 오류(5xx·429)는 간격을 두고 두 번 더 시도"""
-    last = None
     for attempt in range(3):
         try:
             with _gate:
@@ -52,8 +51,7 @@ def _call(op: str, params: dict) -> list[dict]:
                 continue
             r.raise_for_status()
             break
-        except (httpx.TimeoutException, httpx.TransportError) as e:
-            last = e
+        except (httpx.TimeoutException, httpx.TransportError):
             if attempt == 2:
                 raise
             time.sleep(2 + attempt * 4)

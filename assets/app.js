@@ -6,7 +6,7 @@ import {
   query, where, orderBy, limit, writeBatch, increment,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, ALLOWED_EMAILS, GITHUB_REPO, SUPER_ADMIN, SUPER_ADMINS, TEAMS, MANUAL } from "./firebase-config.js?v=34";
-import { initGeo, renderGeo, mountSitePicker, ensureGeoLibs, GEO_CITY, GEO_COUNTRY, siteAlert, siteOpt, projectPoint, projectGeoRisk } from "./geo.js?v=82";
+import { initGeo, renderGeo, mountSitePicker, ensureGeoLibs, GEO_CITY, GEO_COUNTRY, siteAlert, siteOpt, projectPoint, projectGeoRisk } from "./geo.js?v=83";
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -75,7 +75,6 @@ function toast(msg, ms = 2800) {
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms);
 }
 // 창: 닫기는 오른쪽 위 X 하나 (아래 버튼 줄에는 주 버튼만)
-const PENCIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>`;
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 function modal(html) {
   const m = $("#modal"); m.className = "modal"; m.innerHTML = html;
@@ -177,6 +176,7 @@ async function loadAll() {
   state.projects = docs(p).sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")) || a.name.localeCompare(b.name));
   state.companies = docs(c);
   state.findings = docs(f);
+  for (const x of state.findings) if (x.url && !/^https?:\/\//i.test(x.url)) x.url = ""; // 링크로 쓰는 주소는 http(s) 만 (바깥에서 온 값)
   state.keywords = docs(k);
   state.recipients = docs(r);
   state.status = st.exists() ? st.data() : {};
@@ -1326,7 +1326,7 @@ function openCompany(cid, back = null) {
   if (fs.length) renderGroups(groups, $("#dFeed"), false);
   if (dismissed.length) renderFeed(dismissed, $("#dDismissed"), false);
   $$("#drawerBody [data-open]").forEach((x) => x.onclick = () => openCompany(x.dataset.open));
-  $("#dScan").onclick = () => runWorkflow({ task: "scan", companies: c.name }, `'${c.name}' 재스캔`);
+  $("#dScan").onclick = () => runWorkflow({ task: "scan", companies: c.name }, `'${c.name}' 스캔`);
   $("#dHwpx").onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await companyHwpx(cid); } catch (e) { console.error(e); toast("보고서를 만들지 못했습니다: " + (e.message || ""), 6000); } b.disabled = false; };
   $("#dBack")?.addEventListener("click", () => { if (back === "official") { closeDrawer(); return openOfficial(); } String(back).startsWith("p:") ? openProject(String(back).slice(2)) : openRiskList(back, "back"); });
   if (switching) $("#drawerBody").scrollTop = 0;
@@ -1418,43 +1418,18 @@ $("#drawerClose").onclick = closeDrawer; $("#drawerBg").onclick = closeDrawer;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDrawer(); closeModal(); } });
 
 // ---------- 스캔 실행 (대시보드 → GitHub Actions) ----------
-const GH_KEY = "edcf_gh_token", JOB_KEY = "edcf_job2";
-const ghToken = () => { try { return localStorage.getItem(GH_KEY) || ""; } catch { return ""; } };
-const setGhToken = (t) => { try { t ? localStorage.setItem(GH_KEY, t) : localStorage.removeItem(GH_KEY); } catch {} };
-// 브라우저에서 GitHub API 호출 (CORS 허용 헤더만 사용: Accept·Authorization·Content-Type)
-async function gh(path, opts = {}) {
-  return fetch(`https://api.github.com/repos/${GITHUB_REPO}${path}`, {
-    ...opts,
-    headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${ghToken()}`, ...(opts.body ? { "Content-Type": "application/json" } : {}) },
-  });
-}
-async function ghError(r) {
-  let msg = ""; try { msg = (await r.json()).message || ""; } catch {}
-  return `HTTP ${r.status}${msg ? `: ${msg}` : ""}`;
-}
+const JOB_KEY = "edcf_job2";
+try { localStorage.removeItem("edcf_gh_token"); } catch {} // 예전 방식(브라우저에 GitHub 토큰을 두고 바로 실행)은 없앰: 남아 있던 토큰을 지움
 function errorModal(title, detail, tips) {
   modal(`<h2>${title}</h2>
     <p><code>${esc(detail)}</code></p>
     <ul class="small">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>
-    <p class="muted small">계속 안 되면 이 창을 캡처해서 보내주세요. 토큰 없이 실행하려면 <a href="${ACTIONS_URL}" target="_blank" rel="noopener">GitHub에서 직접 실행 ↗</a></p>`);
+    <p class="muted small">계속 안 되면 이 창을 캡처해서 보내주세요.</p>`);
 }
-// 실행 요청: ① 토큰이 있고 api.github.com에 닿으면 바로 실행(빠름)
-//           ② 아니면 Firebase에 '실행 요청'을 남기고, GitHub가 10분마다 확인해 처리(회사망에서도 동작)
-const QUEUE_ONLY = ["quick", "dartfill", "geo"];
+// 실행 요청: Firestore 에 요청을 남기면 함수(kickQueue)가 바로 GitHub Actions 를 깨움 (예비: 5분마다 확인). 회사망에서도 동작
 async function runWorkflow(inputs, label) {
   if (state.job && !state.job.done) return toast("이미 진행 중인 작업이 있습니다. 끝난 뒤 다시 눌러주세요");
-  const full = { task: "scan", companies: "", test_to: "", ...inputs };
-  // 빠른 스캔·DART 채움은 '요청'으로 남기고 요청 처리(queue)를 바로 깨움
-  if (QUEUE_ONLY.includes(full.task)) return queueRequest(full, label);
-  if (ghToken()) {
-    const started = Date.now();
-    let r = null;
-    try { r = await gh("/actions/workflows/monitor.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: full }) }); }
-    catch { r = null; } // 회사망 등에서 막힘 → 요청 방식으로
-    if (r && r.ok) return startJob({ mode: "direct", label, started });
-    if (r && r.status === 401) { setGhToken(""); toast("등록된 토큰이 만료돼 요청 방식으로 실행합니다", 4000); }
-  }
-  return queueRequest(full, label);
+  return queueRequest({ task: "scan", companies: "", test_to: "", ...inputs }, label);
 }
 async function queueRequest(full, label) {
   try {
@@ -1468,11 +1443,8 @@ async function queueRequest(full, label) {
       });
       id = ref.id;
     }
-    let relayed = await pingRelay();
-    if (!relayed && ghToken()) { // 중계기가 안 닿아도 토큰이 있으면 요청 처리를 바로 시작
-      try { const r = await gh("/actions/workflows/monitor.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { task: "queue", companies: "", test_to: "" } }) }); relayed = !!(r && r.ok); } catch {}
-    }
-    startJob({ mode: "queue", label, started: same?.requested_ms || Date.now(), reqId: id, relayed });
+    const relayed = await pingRelay();
+    startJob({ label, started: same?.requested_ms || Date.now(), reqId: id, relayed });
   } catch (e) {
     errorModal("실행 요청을 저장하지 못했습니다", e.message, ["Ctrl + F5로 새로고침 후 다시 시도", "Firebase 보안 규칙(firestore.rules)이 게시돼 있는지 확인"]);
   }
@@ -1554,7 +1526,6 @@ async function dartLookup(name, biz = "", code = "") {
   if (!document.getElementById("dlRes")) return null;
   const id = await queueQuiet({ task: "dartlookup", name, biz, ...(code ? { code } : {}), label: "DART 찾기" });
   if (!id) throw new Error("요청을 남기지 못했습니다");
-  if (ghToken() && !(await pingRelay())) { try { await gh("/actions/workflows/monitor.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs: { task: "queue", companies: "", test_to: "" } }) }); } catch {} }
   const t0 = Date.now();
   while (Date.now() - t0 < 10 * 60e3) {
     await new Promise((res) => setTimeout(res, Date.now() - t0 < 10e3 ? 400 : Date.now() - t0 < 30e3 ? 1000 : 4000)); // 즉시 실행 함수가 있으면 몇 초 안에 답이 옴
@@ -1580,7 +1551,7 @@ async function pingRelay() {
 function startJob(j) {
   state.job = { ...j, status: "queued" };
   try { localStorage.setItem(JOB_KEY, JSON.stringify(j)); } catch {}
-  toast(j.mode === "direct" || j.relayed ? `${j.label}을(를) 시작했습니다. 1~2분 안에 실행되고, 끝나면 자동으로 반영됩니다`
+  toast(j.relayed ? `${j.label}을(를) 시작했습니다. 1~2분 안에 실행되고, 끝나면 자동으로 반영됩니다`
     : `${j.label}을(를) 요청했습니다. 보통 1~2분 안에 시작되고 (늦어도 5분), 끝나면 자동으로 반영됩니다`, 5000);
   renderJob(); trackJob();
 }
@@ -1589,28 +1560,19 @@ async function trackJob() {
   if (!j || j.done) return;
   if (!auth.currentUser) return setTimeout(trackJob, 2000);
   try {
-    if (j.mode === "queue") {
-      const snap = await getDoc(doc(db, "requests", j.reqId));
-      const d = snap.exists() ? snap.data() : null;
-      if (d) {
-        j.status = { pending: "queued", running: "in_progress", cancel_requested: "in_progress", done: "completed", error: "completed", cancelled: "completed" }[d.status] || "queued";
-        j.conclusion = d.status === "done" ? "success" : d.status === "error" ? "failure" : d.status === "cancelled" ? "cancelled" : null;
-        j.stopping = d.status === "cancel_requested";
-        j.error = d.result?.error;
-        j.progress = d.progress || null;
-        j.result = d.result || null;
-        j.finishedAt = d.finished_at || null;
-      }
-    } else {
-      const r = await gh("/actions/workflows/monitor.yml/runs?event=workflow_dispatch&per_page=5");
-      if (r.ok) {
-        const run = (await r.json()).workflow_runs?.find((x) => new Date(x.created_at).getTime() >= j.started - 20000);
-        if (run) { j.status = run.status; j.conclusion = run.conclusion; j.url = run.html_url; j.runId = run.id; }
-      }
-      if (j.status === "in_progress") { const p = await getDoc(doc(db, "meta", "progress")); if (p.exists()) j.progress = p.data(); }
+    const snap = await getDoc(doc(db, "requests", j.reqId));
+    const d = snap.exists() ? snap.data() : null;
+    if (d) {
+      j.status = { pending: "queued", running: "in_progress", cancel_requested: "in_progress", done: "completed", error: "completed", cancelled: "completed" }[d.status] || "queued";
+      j.conclusion = d.status === "done" ? "success" : d.status === "error" ? "failure" : d.status === "cancelled" ? "cancelled" : null;
+      j.stopping = d.status === "cancel_requested";
+      j.error = d.result?.error;
+      j.progress = d.progress || null;
+      j.result = d.result || null;
+      j.finishedAt = d.finished_at || null;
     }
   } catch {}
-  const limit = j.mode === "queue" ? 90 * 60e3 : 45 * 60e3;
+  const limit = 90 * 60e3;
   if (j.status === "completed") {
     j.done = true;
     try { localStorage.removeItem(JOB_KEY); } catch {}
@@ -1623,7 +1585,7 @@ async function trackJob() {
       toast(`${j.label}을(를) 중지했습니다${j.progress?.done ? ` (${j.progress.done}개까지 반영)` : ""}`, 5000);
     } else toast(`${j.label} 실패${j.error ? `: ${j.error}` : ""}`, 7000);
   } else if (Date.now() - j.started > limit) { j.done = true; j.status = "timeout"; try { localStorage.removeItem(JOB_KEY); } catch {} }
-  else state.trackT = setTimeout(trackJob, j.status === "in_progress" ? 3000 : j.mode === "queue" ? 8000 : 6000);
+  else state.trackT = setTimeout(trackJob, j.status === "in_progress" ? 3000 : 8000);
   renderJob();
 }
 function renderJob() {
@@ -1635,7 +1597,7 @@ function renderJob() {
 function renderJob0() {
   const j = state.job, el = $("#jobState");
   $("#radar")?.classList.toggle("scanning", !!(j && !j.done));
-  $("#btnStop").classList.toggle("hidden", !(j && !j.done && (j.mode === "queue" || j.runId)));
+  $("#btnStop").classList.toggle("hidden", !(j && !j.done));
   $("#btnStop").disabled = !!j?.stopping;
   $("#btnStop").textContent = j?.stopping ? "중지하는 중…" : "중지";
   $("#btnScan").disabled = !!(j && !j.done);
@@ -1664,7 +1626,6 @@ setInterval(() => { if (state.job && !state.job.done) renderJob(); }, 1000);
 // [지금 스캔] = 진행 중 사업에 연결된 업체의 가벼운 스캔 (제재 키워드 기사 대조 + 공식 명단, 업체명 검색은 아침 자동 스캔에서)
 $("#btnScan").onclick = () => runWorkflow({ task: "quick" }, "지금 스캔");
 $("#btnGuide").onclick = openGuide;
-// 처음 한 번 열어 볼 때까지 NEW 표시
 $("#btnScan").title = "사업에 연결된 업체를 스캔합니다";
 $("#btnFullScan").onclick = () => { const all = state.companies.length, off = state.companies.filter((c) => !c.focus).length; if (confirm(`등록된 업체 ${all}곳을 모두 스캔합니다 (사업에 연결되지 않은 ${off}곳 포함).\n평소 스캔은 사업에 연결된 ${all - off}곳만 합니다. 진행할까요?`)) runWorkflow({ task: "scan" }, "전체 업체 스캔"); };
 // 스캔 중지: 대기 중이면 바로 취소, 실행 중이면 '중지 요청' → 스캐너가 업체 몇 곳마다 확인해 멈춤
@@ -1673,23 +1634,18 @@ $("#btnStop").onclick = async () => {
   if (!j || j.done) return;
   if (!confirm("진행 중인 스캔을 중지할까요?\n(이미 검사한 업체 결과는 저장됩니다)")) return;
   try {
-    if (j.mode === "queue") {
-      const ref = doc(db, "requests", j.reqId), d = (await getDoc(ref)).data() || {};
-      if (d.status === "pending") {
-        await updateDoc(ref, { status: "cancelled", finished_at: nowStr(), result: { stopped: true } });
-      } else if (d.status === "running") {
-        await updateDoc(ref, { status: "cancel_requested" });
-      }
-    } else if (j.runId) {
-      const r = await gh(`/actions/runs/${j.runId}/cancel`, { method: "POST" });
-      if (!r.ok) throw new Error(await ghError(r));
+    const ref = doc(db, "requests", j.reqId), d = (await getDoc(ref)).data() || {};
+    if (d.status === "pending") {
+      await updateDoc(ref, { status: "cancelled", finished_at: nowStr(), result: { stopped: true } });
+    } else if (d.status === "running") {
+      await updateDoc(ref, { status: "cancel_requested" });
     }
     j.stopping = true; renderJob(); toast("중지를 요청했습니다");
     clearTimeout(state.trackT); trackJob();
   } catch (e) { toast("중지 요청 실패: " + e.message, 5000); }
 };
 // 새로고침 후에도 진행 중이던 작업 이어서 추적
-if (!window.__DEMO) try { const s = JSON.parse(localStorage.getItem(JOB_KEY) || "null"); if (s && Date.now() - s.started < 90 * 60e3) { state.job = { ...s, status: "queued" }; setTimeout(trackJob, 1500); } } catch {}
+if (!window.__DEMO) try { const s = JSON.parse(localStorage.getItem(JOB_KEY) || "null"); if (s && s.reqId && Date.now() - s.started < 90 * 60e3) { state.job = { ...s, status: "queued" }; setTimeout(trackJob, 1500); } } catch {}
 
 // ---------- 설정 (드래그 앤 드롭) ----------
 const STAGES = ["계약", "우선협상", "입찰중"];
@@ -3162,7 +3118,7 @@ function renderConnections() {
 }
 // ---------- 사용량 · 요금 (meta/usage: 검사 프로그램과 화면이 쌓는 사용량 · 금액은 공개 단가로 계산한 추정) ----------
 const KRW = 1400; // 원/달러 (추정용)
-const AI_PRICE = { "claude-haiku-5-5": [0.10, 0.50], "claude-sonnet-5-5": [2, 10] }; // 100만 토큰당 달러 (입력, 출력) · monitor/usage.py PRICE 와 같게
+const AI_PRICE = { "claude-haiku-5-5": [0.10, 0.50], "claude-sonnet-5-5": [2, 10] }; // 100만 토큰당 달러 (입력, 출력) · 금액 계산은 화면에서만 (검사 프로그램은 토큰 수만 적음)
 const FS_FREE = 50000, FS_PRICE = 0.06; // Firestore 하루 무료 읽기, 초과 10만 건당 달러
 const WARN_KRW = 30000; // 이번 달 AI 추정 금액이 이 이상이면 '확인 필요'
 async function renderUsage(reload) {

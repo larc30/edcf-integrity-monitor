@@ -5,6 +5,7 @@
 """
 import io
 import json
+import os
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -21,28 +22,43 @@ _master: dict | None = None
 _master_lock = __import__("threading").Lock()
 
 
-def sync_corp_master() -> int:
+_sync_lock = __import__("threading").Lock()
+
+
+def _age() -> float:
+    p = config.CORP_MASTER_PATH
+    return time.time() - p.stat().st_mtime if p.exists() else float("inf")
+
+
+def sync_corp_master(if_older: float = 0) -> int:
+    """if_older(초): 파일이 그보다 새것이면 받지 않음(-1). 아침 실행은 목록 받기와 스캔이 같이 돌므로 한 번에 한 곳만 받게 잠금"""
     if not config.DART_API_KEY:
         raise RuntimeError("DART_API_KEY 가 설정되지 않았습니다.")
-    t0 = time.time()
-    r = httpx.get(
-        "https://opendart.fss.or.kr/api/corpCode.xml",
-        params={"crtfc_key": config.DART_API_KEY},
-        timeout=180,
-    )
-    r.raise_for_status()
-    log.info("DART 기업목록 다운로드 %.1f초, %.1fMB", time.time() - t0, len(r.content) / 1e6)
-    zf = zipfile.ZipFile(io.BytesIO(r.content))
-    root = ET.fromstring(zf.read(zf.namelist()[0]))
-    rows = []
-    for el in root.iter("list"):
-        code = (el.findtext("corp_code") or "").strip()
-        name = (el.findtext("corp_name") or "").strip()
-        if code and name:
-            rows.append([code, name, (el.findtext("corp_eng_name") or "").strip(), (el.findtext("stock_code") or "").strip()])
-    config.CORP_MASTER_PATH.parent.mkdir(parents=True, exist_ok=True)
-    config.CORP_MASTER_PATH.write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    return len(rows)
+    with _sync_lock:
+        if if_older and _age() < if_older:  # 기다리는 사이 다른 곳에서 받아 둠
+            return -1
+        t0 = time.time()
+        r = httpx.get(
+            "https://opendart.fss.or.kr/api/corpCode.xml",
+            params={"crtfc_key": config.DART_API_KEY},
+            timeout=180,
+        )
+        r.raise_for_status()
+        log.info("DART 기업목록 다운로드 %.1f초, %.1fMB", time.time() - t0, len(r.content) / 1e6)
+        zf = zipfile.ZipFile(io.BytesIO(r.content))
+        root = ET.fromstring(zf.read(zf.namelist()[0]))
+        rows = []
+        for el in root.iter("list"):
+            code = (el.findtext("corp_code") or "").strip()
+            name = (el.findtext("corp_name") or "").strip()
+            if code and name:
+                rows.append([code, name, (el.findtext("corp_eng_name") or "").strip(), (el.findtext("stock_code") or "").strip()])
+        config.CORP_MASTER_PATH.parent.mkdir(parents=True, exist_ok=True)
+        # 다 쓴 뒤 한 번에 바꿔 넣음: 받는 동안 스캔이 같이 돌아도 쓰다 만 파일을 읽지 않게
+        tmp = config.CORP_MASTER_PATH.with_suffix(".tmp")
+        tmp.write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp, config.CORP_MASTER_PATH)
+        return len(rows)
 
 
 def company_detail(corp_code: str) -> dict:
@@ -68,11 +84,11 @@ def load_master() -> dict:
     with _master_lock:  # 여러 업체를 동시에 처리하므로 한 번만 내려받도록
         if _master is None:
             if not config.CORP_MASTER_PATH.exists():
-                sync_corp_master()
-            elif time.time() - config.CORP_MASTER_PATH.stat().st_mtime > 7 * 86400:
+                sync_corp_master(if_older=7 * 86400)
+            elif _age() > 7 * 86400:
                 # 워크플로의 주간 캐시가 옛 파일을 되살려 놓는 일이 있음 → 7일 넘은 파일이면 새로 받음 (못 받으면 있던 목록 그대로)
                 try:
-                    sync_corp_master()
+                    sync_corp_master(if_older=7 * 86400)
                 except Exception as e:  # noqa: BLE001
                     log.warning("DART 기업목록 새로 받기 실패, 있던 목록 사용: %s", type(e).__name__)
             idx: dict = {}
@@ -80,6 +96,13 @@ def load_master() -> dict:
                 idx.setdefault(norm(r[1]), []).append(r)
             _master = idx
     return _master
+
+
+def reload() -> None:
+    """다음에 쓸 때 파일을 다시 읽게 함 (실행 중에 목록을 새로 받은 뒤)"""
+    global _master
+    with _master_lock:
+        _master = None
 
 
 def names_by_code() -> dict:

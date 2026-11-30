@@ -13,7 +13,7 @@ import logging
 import httpx
 
 from .. import config
-from ..textutil import norm
+from ..textutil import err_text, norm
 
 log = logging.getLogger(__name__)
 
@@ -51,8 +51,8 @@ def _load_one(ds: str) -> tuple[str, list[dict], object]:
             })
         return ds, out, len(out)
     except Exception as e:  # 한 리스트 실패가 전체를 막지 않도록
-        log.warning("sanction list %s failed: %s", ds, e)
-        return ds, [], f"오류: {e}"
+        log.warning("sanction list %s failed: %s", ds, type(e).__name__)
+        return ds, [], f"오류: {err_text(e, 120)}"
 
 
 def load_lists() -> tuple[list[dict], dict]:

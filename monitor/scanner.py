@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 
 from . import analyzer, category, config, store
 from .sources import dart, news, pps, sanctions
-from .textutil import _flat, context_words, dedup_key, mentions, needles, search_names
+from .textutil import _flat, context_words, dedup_key, err_text, mentions, needles, search_names
 
 log = logging.getLogger(__name__)
 
@@ -22,7 +22,6 @@ EN_RISK_QUERY = '(corruption OR fraud OR sanction OR debarment OR bribery OR col
 # 업체명과 함께 찾는 제재 단어 (업체명만으로 찾으면 Google 이 관련도순 30건만 줘서 제재 기사가 빠지는 경우가 있음: 2026-11-23 예시 업체로 확인)
 NAVER_NAME_N = 100  # 업체명 네이버 검색 한 번에 받는 건수 (최신순)
 KO_RISK_QUERY = "(부정당 OR 입찰제한 OR 입찰참가자격 OR 담합 OR 영업정지 OR 과징금 OR 압수수색 OR 기소 OR 회생 OR 부도 OR 워크아웃 OR 면허취소)"
-ID_RISK_QUERY = '(korupsi OR tersangka OR suap OR sanksi OR "daftar hitam")'
 
 
 # 제재 기사 검색어: 이 검색어로 먼저 기사를 모은 뒤, 기사마다 '전체 감시 명단'과 대조한다.
@@ -58,7 +57,7 @@ def topic_sweep(errors: list, extra: list[str] | None = None) -> tuple[list[dict
         except news.GoogleOff:
             return engine, None
         except Exception as e:
-            errors.append(f"제재 키워드 검색 / {engine} '{q}': {e}")
+            errors.append(f"제재 키워드 검색 / {engine} '{q}': {err_text(e)}")
             return engine, None
 
     seen, out, engines = {}, [], set()
@@ -241,7 +240,7 @@ def _identify(company: dict, errors: list) -> dict:
                 if d.get("ceo") and not company.get("ceo"):
                     patch["ceo"] = d["ceo"]
         except Exception as e:
-            errors.append(f"{company['name']} / DART: {e}")
+            errors.append(f"{company['name']} / DART: {err_text(e)}")
 
     bizno = patch.get("biz_no") or company.get("biz_no")
     if (pps.enabled() and bizno and _days_since(company.get("pps_basic_checked_at")) >= 30
@@ -256,7 +255,7 @@ def _identify(company: dict, errors: list) -> dict:
             if not b:
                 info["notes"].append("나라장터 미등록 업체 (사업자번호로 조회되지 않음)")
         except Exception as e:
-            errors.append(f"{company['name']} / 나라장터 기본정보: {e}")
+            errors.append(f"{company['name']} / 나라장터 기본정보: {err_text(e)}")
 
     # DART 업종이 없으면 업체명으로 추정 (예: '…엔지니어링' → 엔지니어링·설계·감리)
     if not (company.get("category") or patch.get("category")):
@@ -332,7 +331,7 @@ def scan_company(company: dict, projects: dict, keywords: list[dict], entries: l
         except news.GoogleOff:  # 이번 실행에서 Google 이 계속 막힘: 오류로 세지 않고 건너뜀 (건수는 실행 기록의 google 칸)
             continue
         except Exception as e:
-            errors.append(f"{company['name']} / {engine} '{q}': {e}")
+            errors.append(f"{company['name']} / {engine} '{q}': {err_text(e)}")
             if engine == "naver":
                 naver_full = False
             continue
@@ -460,8 +459,8 @@ def scan_company(company: dict, projects: dict, keywords: list[dict], entries: l
             official += hits
             pps_st = {"status": "ok", "bizno": bizno, "hits": len(hits), "checked_at": store.now_str()}
         except Exception as e:
-            errors.append(f"{company['name']} / 조달청 부정당제재: {e}")
-            pps_st = {"status": "error", "bizno": bizno, "error": str(e)[:200]}
+            errors.append(f"{company['name']} / 조달청 부정당제재: {err_text(e)}")
+            pps_st = {"status": "error", "bizno": bizno, "error": err_text(e, 200)}
 
     for f in official:
         # 주의: MDB 기록은 제목으로 같은 기록을 판단 → sanctions.py 제목 형식을 바꾸면 기존 기록이 새로 한 번 더 생김
@@ -550,7 +549,7 @@ def _safe(fn):
     try:
         fn()
     except Exception as e:
-        log.warning("DART 기업목록 미리 받기 실패: %s", e)
+        log.warning("DART 기업목록 미리 받기 실패: %s", type(e).__name__)
 
 
 def _shared_feedback(rel_by: dict) -> tuple[list[str], list[str]]:
@@ -619,6 +618,7 @@ def run_scan(only_names: list[str] | None = None, progress=None, should_stop=Non
         threading.Thread(target=lambda: _safe(dart.load_master), daemon=True).start()
 
     errors: list[str] = []
+    _scanned[:] = companies if whole else []
     if whole and config.DART_API_KEY:
         _safe(lambda: _name_changes(companies))
     t_lists = time.time()
@@ -639,7 +639,7 @@ def run_scan(only_names: list[str] | None = None, progress=None, should_stop=Non
     try:
         seen_docs = store.get_many("seen", [c["id"] for c in companies])
     except Exception as e:
-        log.warning("seen 요약 읽기 실패 → 업체별로 읽음: %s", e)
+        log.warning("seen 요약 읽기 실패 → 업체별로 읽음: %s", type(e).__name__)
         seen_docs = {}
     # AI가 계속 배우도록: 모든 업체에서 담당자가 누른 판단 사례 + 그것을 요약한 판정 지침을 판정마다 함께 줌
     fb_dis, fb_conf = _shared_feedback(rel_by)
@@ -674,7 +674,7 @@ def run_scan(only_names: list[str] | None = None, progress=None, should_stop=Non
                     errors += s["errors"]
             except Exception as e:
                 log.warning("업체 스캔 실패 (%d번째): %s", done + 1, type(e).__name__)  # 이름·내용은 실행 기록에만
-                errors.append(f"{c['name']}: {e}")
+                errors.append(f"{c['name']}: {err_text(e)}")
             done += 1
             if done % 25 == 0 or done == total:  # 공개 로그라 업체 이름은 남기지 않음 (진행 상황은 대시보드에 표시)
                 log.info("스캔 %d/%d", done, total)
@@ -688,7 +688,7 @@ def run_scan(only_names: list[str] | None = None, progress=None, should_stop=Non
                 try:
                     progress(done, total, c["name"])
                 except Exception as e:
-                    log.warning("진행 상황 기록 실패: %s", e)
+                    log.warning("진행 상황 기록 실패: %s", type(e).__name__)
 
     totals["seconds"] = round(time.time() - t_start, 1)
     totals["lists_seconds"] = lists_sec
@@ -765,10 +765,22 @@ def _name_changes(companies: list[dict]) -> int:
         if norm(new) in known or norm(new) == norm(c.get("name_change_ignored") or "") or (c.get("name_change") or {}).get("name") == new:
             continue
         patches[c["id"]] = {"name_change": {"name": new, "source": "DART", "at": store.now_str()}}
+        c["name_change"] = patches[c["id"]]["name_change"]  # 같은 실행에서 한 번 더 확인해도 다시 적지 않게
     if patches:
         store.update_many("companies", patches)
     log.info("업체명 변경 의심: %d", len(patches))
     return len(patches)
+
+
+_scanned: list[dict] = []  # 마지막 스캔 대상 (업체 몇 곳만 스캔했으면 빔)
+
+
+def recheck_names() -> int:
+    """아침 실행: 스캔과 같이 받은 오늘 DART 기업목록으로 업체명 변경을 한 번 더 확인 (스캔을 시작할 때의 목록은 며칠 전 것일 수 있음)"""
+    if not (_scanned and config.DART_API_KEY):
+        return 0
+    dart.reload()
+    return _name_changes(_scanned)
 
 
 def dart_lookup(name: str, biz: str = "") -> dict:

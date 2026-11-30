@@ -82,6 +82,12 @@ def _google_get(url: str, sleep=time.sleep):
     return r
 
 
+def _http(url) -> str:
+    """기사 주소는 http(s) 만 받음 (화면·메일에서 링크로 쓰이므로 다른 형식은 비움)"""
+    u = str(url or "").strip()
+    return u if u.lower().startswith(("http://", "https://")) else ""
+
+
 def _domain(url: str) -> str:
     try:
         return urlparse(url).netloc.replace("www.", "")
@@ -137,13 +143,13 @@ def naver_news(query: str, display: int | None = None, sort: str = "date") -> li
         raise
     out = []
     for it in r.json().get("items", []):
-        url = it.get("originallink") or it.get("link")
+        url = _http(it.get("originallink")) or _http(it.get("link"))
         out.append(
             {
                 "title": strip_html(it.get("title")),
                 "snippet": strip_html(it.get("description")),
                 "url": url,
-                "naver_url": it.get("link"),
+                "naver_url": _http(it.get("link")),
                 "published_at": parse_date(it.get("pubDate")),
                 "source_name": _domain(url),
                 "via": "네이버 뉴스",
@@ -171,7 +177,7 @@ def google_news(query: str, lang: str = "ko", limit: int | None = None) -> list[
             {
                 "title": strip_html(title),
                 "snippet": strip_html(item.findtext("description") or "")[:400],
-                "url": item.findtext("link"),
+                "url": _http(item.findtext("link")),
                 "published_at": parse_date(item.findtext("pubDate")),
                 "source_name": source_name or _domain(source_home),
                 "via": "Google News",

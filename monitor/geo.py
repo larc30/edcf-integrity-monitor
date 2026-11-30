@@ -202,13 +202,6 @@ def _place_event(e: dict, place: str = "") -> None:
         e.pop("place", None)
 
 
-def _jitter(key: str, base: tuple[float, float]) -> tuple[float, float]:
-    """같은 나라 기사들이 한 점에 겹치지 않게 (주소로 정해지는 작은 이동)"""
-    h = int(hashlib.md5(key.encode()).hexdigest()[:8], 16)
-    a, r = (h % 360) * math.pi / 180, 0.4 + (h >> 9) % 100 / 100
-    return (round(base[0] + math.sin(a) * r, 3), round(base[1] + math.cos(a) * r, 3))
-
-
 # ---------- 1) 외교부 여행경보 ----------
 ALERT_URL = "https://apis.data.go.kr/1262000/TravelAlarmService2/getTravelAlarmList2"
 SPECIAL_URL = "https://apis.data.go.kr/1262000/SptravelWarningServiceV2/getSptravelWarningListV2"
