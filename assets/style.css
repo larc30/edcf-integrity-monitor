@@ -3163,3 +3163,11 @@ html:has(#modalBg.open), html:has(#drawerBg.open) { overflow: hidden; }
 @keyframes ringBlink { 0%, 100% { opacity: .85; } 50% { opacity: .4; } }
 html:not(.lite) .radar:not(.burst) .rdot.red { animation: none !important; }
 html:not(.lite) .rdot.red::before { animation: geoSpin 7s linear infinite, ringBlink 2.4s ease-in-out infinite !important; }
+
+/* 실행 기록: 오류 목록을 펼치면 줄이 눌려 아래 줄과 겹치던 것 (세로로 줄어들지 않게) */
+.run-list > * { flex: none; }
+
+/* 최근 7일 그래프의 두 줄 사이를 띄운 만큼 두 화면 윗줄을 같이 높임 (600 → 608px) */
+@media (min-width: 1101px) {
+  .dash:not(.geo-dash), .dash.geo-dash { grid-template-rows: auto minmax(38rem, auto) auto; }
+}

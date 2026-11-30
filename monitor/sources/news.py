@@ -25,27 +25,59 @@ _GNEWS_LOCALE = {
 }
 
 
-# Google 뉴스는 짧은 시간에 요청이 몰리면 429(Too Many Requests)로 잠시 막는다 (하루 한도가 아니라 '속도' 제한).
-# 여러 스레드가 동시에 불러도 Google 호출 사이에 최소 간격을 두고, 429면 잠깐 쉬었다가 두 번 더 시도한다.
-_G_GAP = 0.6  # 초
+# Google 뉴스는 짧은 시간에 요청이 몰리면 429·503 으로 잠시 막는다 (하루 한도가 아니라 '속도' 제한).
+# 여러 스레드가 동시에 불러도 Google 호출 사이에 최소 간격을 두고, 막히면 모든 스레드가 같이 쉬었다가 간격을 넓혀 다시 시도한다.
+# 한 번 실행하는 동안 여러 번 막히면(_G_MAX_BLOCKS) 그 실행에서는 Google 을 더 부르지 않는다
+# (2026-11-29~30 아침 스캔: 막힌 Google 을 업체마다 세 번씩 다시 부르느라 스캔 시간이 두 배 · 수원국 뉴스 25개국 실패).
+_G_GAP = 0.6  # 초 (막힐 때마다 두 배, 최대 2.4초)
+_G_REST = (20, 40, 60, 60)  # 막힐 때마다 모두 쉬는 시간(초)
+_G_MAX_BLOCKS = len(_G_REST)
 _g_lock = threading.Lock()
 _g_last = [0.0]
+_g = {"gap": _G_GAP, "blocks": 0, "off": False, "skipped": 0, "calls": 0, "codes": {}}
 
 
-def _google_get(url: str):
-    for wait in (0, 4, 10):
-        if wait:
-            time.sleep(wait)
+class GoogleOff(RuntimeError):
+    """이번 실행에서 Google 뉴스가 계속 막혀 더 부르지 않음 (오류로 세지 않고 건수만 남김)"""
+
+
+def google_state() -> dict:
+    """공개 로그용 건수: 부른 횟수 · 막힌 횟수(코드별) · 건너뛴 횟수"""
+    return {"calls": _g["calls"], "blocks": _g["blocks"], "codes": dict(_g["codes"]), "off": _g["off"], "skipped": _g["skipped"]}
+
+
+def google_reset():
+    _g.update(gap=_G_GAP, blocks=0, off=False, skipped=0, calls=0, codes={})
+    _g_last[0] = 0.0
+
+
+def _google_get(url: str, sleep=time.sleep):
+    r = None
+    for attempt in range(3):
         with _g_lock:
-            gap = _G_GAP - (time.monotonic() - _g_last[0])
+            if _g["off"]:
+                _g["skipped"] += 1
+                raise GoogleOff("Google 뉴스가 계속 막혀 이번 실행에서는 건너뜀")
+            gap = _g["gap"] - (time.monotonic() - _g_last[0])
             if gap > 0:
-                time.sleep(gap)
+                sleep(gap)
             _g_last[0] = time.monotonic()
+            _g["calls"] += 1
         r = httpx.get(url, timeout=_TIMEOUT, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"})
         if r.status_code not in (429, 503):  # 503 도 요청이 몰렸을 때의 일시 차단
             break
-        with _g_lock:  # 막혔으면 다른 스레드도 같이 조금 쉬게
-            _g_last[0] = time.monotonic() + 3
+        with _g_lock:
+            _g["codes"][str(r.status_code)] = _g["codes"].get(str(r.status_code), 0) + 1
+            if not _g["off"] and time.monotonic() >= _g_last[0]:  # 쉬는 중에 돌아온 다른 스레드의 실패는 같은 차단으로 봄
+                _g["blocks"] += 1
+                if _g["blocks"] > _G_MAX_BLOCKS:
+                    _g["off"] = True
+                    log.warning("Google 뉴스가 %d번 막혀 이번 실행에서는 더 부르지 않음", _g["blocks"])
+                else:
+                    rest = _G_REST[_g["blocks"] - 1]
+                    _g["gap"] = min(_g["gap"] * 2, 2.4)
+                    _g_last[0] = time.monotonic() + rest  # 다음 호출은 모두 이만큼 기다림
+                    log.warning("Google 뉴스 %s: %d초 쉬고 간격 %.1f초로", r.status_code, rest, _g["gap"])
     r.raise_for_status()
     return r
 
