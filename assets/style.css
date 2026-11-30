@@ -3263,3 +3263,14 @@ button.pl-nt:hover { text-decoration: underline; text-underline-offset: 3px; }
   .rp-wrap { display: block; height: auto; }
   .rp-scroll { height: 60vh; flex: none; }
 }
+
+/* ---------- 사업 관리 (2026-11-30): 목록의 사업명 = 펼치기, 수정 = 사업명 옆 연필 (두 보기 같게) ---------- */
+button.pl-nt:hover { text-decoration: none; }
+.pl-name .pl-edit { flex: none; }
+.pbox-head { align-items: center; }
+.pbox-head .pname { flex: 0 1 auto; min-width: 0; }
+.pbox-head span.pname { cursor: default; }
+.pbox-head span.pname:hover { color: var(--text); }
+.pbox-head .pl-edit { flex: none; }
+.pbox-head .ctry { margin-left: auto; }
+.pbox-head .tag + .ctry { margin-left: 0; } .pbox-head .tag { margin-left: auto; }
