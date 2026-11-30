@@ -1902,7 +1902,7 @@ function renderProjects() {
   const board = $("#projBoard"); board.className = view === "list" ? "pj-list" : "pj-grid";
   board.innerHTML = (view === "list" ? ps.map((p) => pjListRow(p, sc)) : ps.map((p) => projectCard(p, sc))).join("")
     || `<div class="empty">${pq ? "찾는 사업이 없습니다" : state.projects.length ? "우리 팀 사업이 없습니다." : "사업이 없습니다. 오른쪽 위에서 새 사업을 추가하세요."}</div>`;
-  $$("#projBoard [data-pl]").forEach((el) => { const go = (e) => { if (e?.target?.closest?.("[data-edit-proj]")) return; pjState.open = pjState.open === el.dataset.pl ? null : el.dataset.pl; renderProjects(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") go(e); }; });
+  $$("#projBoard [data-pl]").forEach((el) => { const go = (e) => { if (e?.target?.closest?.("[data-edit-proj], [data-del-proj]")) return; pjState.open = pjState.open === el.dataset.pl ? null : el.dataset.pl; renderProjects(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") go(e); }; });
   bindDnd();
 }
 // 단계 선택 상자 (진행 순서: 입찰중 → 우선협상 → 계약)
