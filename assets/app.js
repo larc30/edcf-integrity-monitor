@@ -1726,6 +1726,7 @@ const CO_SORT = {
   risk: (a, b) => (LV[b.risk] - LV[a.risk]) || b.open - a.open || (b.engagements.length - a.engagements.length) || a.name.localeCompare(b.name),
   open: (a, b) => b.open - a.open || (LV[b.risk] - LV[a.risk]) || a.name.localeCompare(b.name),
 };
+const PENCIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>`;
 const TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>`;
 function renderCompanies() {
   const sc = scanned();
@@ -1811,7 +1812,7 @@ function pjListRow(p, sc) {
   const open = pjState.open === p.id;
   return `<div class="pl-item ${open ? "open" : ""} ${live(p) ? "" : "done"}">
     <div class="pl-row">
-      <span class="pl-name" title="${esc(p.name)}">${canEditProject(p) ? `<button type="button" class="pl-nt" data-edit-proj="${p.id}">${esc(p.name)}</button>` : `<span class="pl-nt">${esc(p.name)}</span>`}${live(p) ? "" : `<span class="tag">완료</span>`}</span>
+      <span class="pl-name" title="${esc(p.name)}"><button type="button" class="pl-nt" data-pl="${p.id}">${esc(p.name)}</button>${canEditProject(p) ? `<button type="button" class="ibtn pl-edit" data-edit-proj="${p.id}" title="수정">${PENCIL}</button>` : ""}${live(p) ? "" : `<span class="tag">완료</span>`}</span>
       <span class="pl-ctry">${esc(COUNTRY[p.country] || "")}</span>
       <span class="pl-team">${esc(teamName(p.team))}</span>
       <span class="pl-roles">${ROLES.map((r) => `<span class="${n[r] ? "" : "zero"}">${roleTag(r)}<b>${n[r] || 0}</b></span>`).join("")}</span>
@@ -1895,7 +1896,7 @@ function projectCard(p, sc) {
   const dist = !total ? "" : `<div class="pj-dist"><div class="pj-bar">${sc ? ["red", "orange", "none"].filter((lv) => t[lv]).map((lv) => `<i class="${lv}" style="flex:${t[lv]}"></i>`).join("") : `<i class="pending" style="flex:1"></i>`}</div>
     <div class="pj-sum">${sc ? (["red", "orange"].filter((lv) => t[lv]).map((lv) => `<span class="${lv}">${LEVEL[lv]} ${t[lv]}</span>`).join("") || `<span class="ok">이상 없음</span>`) : ""}<span class="tot">/ ${total}개</span></div></div>`;
   return `<div class="pbox ${live(p) ? "" : "done"} ${canEditProject(p) ? "" : "ro"}">
-    <div class="pbox-head"><button class="pname" ${canEditProject(p) ? `data-edit-proj="${p.id}"` : `data-open-proj="${p.id}"`} >${esc(p.name)}</button>${live(p) ? "" : `<span class="tag">완료</span>`}${p.country ? `<span class="ctry">${esc(COUNTRY[p.country] || p.country)}</span>` : ""}</div>
+    <div class="pbox-head">${canEditProject(p) ? `<span class="pname">${esc(p.name)}</span><button type="button" class="ibtn pl-edit" data-edit-proj="${p.id}" title="수정">${PENCIL}</button>` : `<button class="pname" data-open-proj="${p.id}">${esc(p.name)}</button>`}${live(p) ? "" : `<span class="tag">완료</span>`}${p.country ? `<span class="ctry">${esc(COUNTRY[p.country] || p.country)}</span>` : ""}</div>
     ${dist}
     <div class="pbox-body">${ROLES.map((role) => {
       const rr = rows.filter((r) => r.e.role === role).sort(byOrder);
