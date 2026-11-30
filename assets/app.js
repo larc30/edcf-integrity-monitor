@@ -6,7 +6,7 @@ import {
   query, where, orderBy, limit, writeBatch, increment,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, ALLOWED_EMAILS, GITHUB_REPO, SUPER_ADMIN, SUPER_ADMINS, TEAMS, MANUAL } from "./firebase-config.js?v=34";
-import { initGeo, renderGeo, mountSitePicker, ensureGeoLibs, GEO_CITY, GEO_COUNTRY, siteAlert, siteOpt, projectPoint, projectGeoRisk } from "./geo.js?v=84";
+import { initGeo, renderGeo, mountSitePicker, ensureGeoLibs, countryAt, GEO_CITY, GEO_COUNTRY, siteAlert, siteOpt, projectPoint, projectGeoRisk } from "./geo.js?v=85";
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -2108,8 +2108,8 @@ function openProjectEdit(pid) {
   };
   const autoCountry = async (cc) => {
     // 수원국 · 도시 · 핀 가운데 마지막에 바꾼 것을 나머지가 따라감: 도시를 고르거나 핀을 놓으면 수원국이 그 나라로
-    if (!cc && site.lat != null) { await loadCityDb(); if (site.lat != null) cc = ccAt([site.lat, site.lng], 100) || ccAt([site.lat, site.lng], 400); } // 도시가 드문 곳은 넓혀서 찾음
-    if (!cc || !COUNTRY[cc] || !f0.isConnected || f0.country.value === cc) return;
+    if (!cc && site.lat != null) { await loadCityDb(); const at = [site.lat, site.lng]; cc = await countryAt(at[0], at[1]); if (!cc || !COUNTRY[cc]) { await loadCityDb(); cc = ccAt(at, 100); } if (site.lat !== at[0] || site.lng !== at[1]) return; } // 지도 경계로 판단, 바다·작은 섬이면 100km 안 도시의 나라
+    if (!cc || !COUNTRY[cc] || !f0.isConnected || f0.country.value === cc || ![...f0.country.options].some((x) => x.value === cc)) return; // 목록에 없는 나라(한국)는 그대로
     f0.country.value = cc; picker.country(cc, false); zoneSel = ""; showZone(); showSite();
   };
   const pickCity = ([k, v]) => { const mine = !f0.site_en.value || (cityPick && f0.site_en.value === cityPick.en); cityPick = { ll: [v[0], v[1]], en: mine ? v[2] : null }; picker.set([v[0], v[1]]); autoCountry(v[4]); f0.city.value = k; if (mine) f0.site_en.value = v[2]; $("#citySug").classList.add("hidden"); };
@@ -2180,6 +2180,8 @@ function openProjectEdit(pid) {
 // 도시 목록에 없는 나라는 나라 가운데에서 1,500km. 맞으면 null, 아니면 { near: 가장 가까운 다른 나라 이름 }
 async function siteMismatch(cc, ll) {
   const dist = (a, b) => { const r = Math.PI / 180, x = Math.sin((b[0] - a[0]) * r / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin((b[1] - a[1]) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+  const here = await countryAt(ll[0], ll[1]); // 지도 경계로 먼저 판단
+  if (here && COUNTRY[here]) return here === cc ? null : { near: COUNTRY[here] };
   await loadCityDb();
   const nearest = (rows) => rows.reduce((m, r) => Math.min(m, dist(ll, [r[1], r[2]])), Infinity);
   const mine = cityDb?.[cc];

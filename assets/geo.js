@@ -561,6 +561,20 @@ function landRenderer(m) {
 let world = null, worldWrap = null, worldLayer = null, wrapLayer = null, nameLayer = null, riskNow = {}, worldLoading = null;
 let cssMemo = {}; // 색 변수는 밝기를 바꿀 때만 다시 읽음 (나라 조각마다 읽으면 느림)
 const cssv = (n) => cssMemo[n] ?? (cssMemo[n] = getComputedStyle(document.documentElement).getPropertyValue(n).trim());
+// 좌표가 어느 나라 땅 안인지 (세계 지도 경계로 판단: 가장 가까운 도시로 어림하면 국경 근처·속령에서 틀림). 바다·목록에 없는 땅이면 null
+const inRing = (x, y, ring) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+const inPoly = (x, y, poly) => inRing(x, y, poly[0]) && !poly.slice(1).some((h) => inRing(x, y, h));
+export async function countryAt(lat, lng) {
+  try {
+    if (!world) { if (!(await ensureGeoLibs())) return null; await loadWorld(); }
+    for (const f of world || []) {
+      const g = f.geometry; if (!g) continue;
+      const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      if ([lng, lng + 360, lng - 360].some((x) => polys.some((p) => inPoly(x, lat, p)))) return NUM_ISO[f.id] || null;
+    }
+  } catch (e) { /* 지도를 못 받으면 호출한 쪽이 도시 거리로 어림 */ }
+  return null;
+}
 function loadWorld() {
   if (world || worldLoading) return worldLoading;
   worldLoading = fetch("assets/world-50m.json").then((r) => r.json()).then((t) => {
