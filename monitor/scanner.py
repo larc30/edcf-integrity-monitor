@@ -55,6 +55,8 @@ def topic_sweep(errors: list, extra: list[str] | None = None) -> tuple[list[dict
         try:
             items = news.naver_news(q, display=100, sort="date") if engine == "naver" else news.google_news(q, "ko", limit=100)
             return engine, items
+        except news.GoogleOff:
+            return engine, None
         except Exception as e:
             errors.append(f"제재 키워드 검색 / {engine} '{q}': {e}")
             return engine, None
@@ -327,6 +329,8 @@ def scan_company(company: dict, projects: dict, keywords: list[dict], entries: l
         try:
             items = news.naver_news(q, display=NAVER_NAME_N, sort=sort) if engine == "naver" else news.google_news(q, lang)
             engines_ok.add("네이버" if engine == "naver" else "Google")
+        except news.GoogleOff:  # 이번 실행에서 Google 이 계속 막힘: 오류로 세지 않고 건너뜀 (건수는 실행 기록의 google 칸)
+            continue
         except Exception as e:
             errors.append(f"{company['name']} / {engine} '{q}': {e}")
             if engine == "naver":
@@ -696,6 +700,7 @@ def run_scan(only_names: list[str] | None = None, progress=None, should_stop=Non
     if claude_error:
         totals["claude_error"] = claude_error
     totals["errors"] = errors[:50]
+    totals["google"] = news.google_state()
     totals["sanction_lists"] = list_status
     if only_names:
         totals["only"] = only_names

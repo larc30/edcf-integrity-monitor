@@ -6,7 +6,7 @@ import {
   query, where, orderBy, limit, writeBatch, increment,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, ALLOWED_EMAILS, GITHUB_REPO, SUPER_ADMIN, SUPER_ADMINS, TEAMS, MANUAL } from "./firebase-config.js?v=34";
-import { initGeo, renderGeo, mountSitePicker, ensureGeoLibs, GEO_CITY, GEO_COUNTRY, siteAlert, siteOpt, projectPoint, projectGeoRisk } from "./geo.js?v=81";
+import { initGeo, renderGeo, mountSitePicker, ensureGeoLibs, GEO_CITY, GEO_COUNTRY, siteAlert, siteOpt, projectPoint, projectGeoRisk } from "./geo.js?v=82";
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -33,7 +33,7 @@ const info = (html, cls = "") => `<span class="itip ${cls}" tabindex="0" role="n
 const LV = { red: 3, orange: 2, yellow: 1, none: 0 };
 const ROLE_CLS = { 컨설턴트: "consult", 본구매: "buy", "F/S": "fs" };
 const ROLE_ORDER = ["F/S", "컨설턴트", "본구매"];
-const COUNTRY = { TZ: "탄자니아", PK: "파키스탄", KE: "케냐", MN: "몽골", LA: "라오스", ID: "인도네시아", KR: "한국", VN: "베트남", KH: "캄보디아", BD: "방글라데시", PH: "필리핀", UZ: "우즈베키스탄", ET: "에티오피아", GH: "가나", MM: "미얀마", LK: "스리랑카", NP: "네팔", RW: "르완다", UG: "우간다", TN: "튀니지", EG: "이집트", BO: "볼리비아", PY: "파라과이", CO: "콜롬비아", PE: "페루", EC: "에콰도르", GT: "과테말라", SN: "세네갈", MZ: "모잠비크", CM: "카메룬", NG: "나이지리아", TR: "튀르키예", UA: "우크라이나", GE: "조지아", AZ: "아제르바이잔", KZ: "카자흐스탄", KG: "키르기스스탄", TJ: "타지키스탄", TL: "동티모르", HN: "온두라스", NI: "니카라과", SV: "엘살바도르", CR: "코스타리카", PA: "파나마", DO: "도미니카공화국", BR: "브라질" };
+const COUNTRY = { TZ: "탄자니아", PK: "파키스탄", KE: "케냐", MN: "몽골", LA: "라오스", ID: "인도네시아", KR: "한국", VN: "베트남", KH: "캄보디아", BD: "방글라데시", PH: "필리핀", UZ: "우즈베키스탄", ET: "에티오피아", GH: "가나", MM: "미얀마", LK: "스리랑카", NP: "네팔", RW: "르완다", UG: "우간다", TN: "튀니지", EG: "이집트", BO: "볼리비아", PY: "파라과이", CO: "콜롬비아", PE: "페루", EC: "에콰도르", GT: "과테말라", SN: "세네갈", MZ: "모잠비크", CM: "카메룬", NG: "나이지리아", TR: "튀르키예", UA: "우크라이나", GE: "조지아", AZ: "아제르바이잔", KZ: "카자흐스탄", KG: "키르기스스탄", TJ: "타지키스탄", TL: "동티모르", HN: "온두라스", NI: "니카라과", SV: "엘살바도르", CR: "코스타리카", PA: "파나마", DO: "도미니카공화국", BR: "브라질", JO: "요르단", ML: "말리", MG: "마다가스카르", AO: "앙골라", CI: "코트디부아르", IN: "인도", MA: "모로코", ZM: "잠비아", ZW: "짐바브웨", MW: "말라위", BF: "부르키나파소", BJ: "베냉", TG: "토고", CD: "콩고민주공화국", CG: "콩고", SD: "수단", SS: "남수단", NE: "니제르", TD: "차드", GN: "기니", SL: "시에라리온", LR: "라이베리아", MR: "모리타니", GM: "감비아", BI: "부룬디", GA: "가봉", GQ: "적도기니", ZA: "남아프리카공화국", BW: "보츠와나", NA: "나미비아", DJ: "지부티", SO: "소말리아", DZ: "알제리", IQ: "이라크", YE: "예멘", LB: "레바논", PS: "팔레스타인", AF: "아프가니스탄", BT: "부탄", MV: "몰디브", TH: "태국", PG: "파푸아뉴기니", FJ: "피지", SB: "솔로몬제도", AM: "아르메니아", TM: "투르크메니스탄", MD: "몰도바", RS: "세르비아", BA: "보스니아헤르체고비나", AL: "알바니아", HT: "아이티", JM: "자메이카", CU: "쿠바", GY: "가이아나", AR: "아르헨티나", MX: "멕시코" };
 const COUNTRY_BY_NAME = { ...Object.fromEntries(Object.entries(COUNTRY).map(([k, v]) => [v, k])), 카라치: "PK", 이슬라마바드: "PK", 나이로비: "KE", 다르에스살람: "TZ", 울란바토르: "MN", 비엔티안: "LA", 자카르타: "ID", 하노이: "VN", 프놈펜: "KH", 다카: "BD", 마닐라: "PH", 타슈켄트: "UZ" };
 const byRole = (es) => [...es].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
 const badge = (lv) => `<span class="badge ${lv || "none"}">${LEVEL[lv || "none"]}</span>`;
@@ -87,7 +87,7 @@ function closeModal() { $("#modalBg").classList.remove("open"); $("#modal").clas
 $("#modalBg").addEventListener("click", (e) => { if (e.target.id === "modalBg" && !$("#modal").querySelector("form, input, textarea, select")) closeModal(); });
 const projName = (pid) => state.projects.find((p) => p.id === pid)?.name || "(삭제된 사업)";
 const nowStr = () => new Date(Date.now() + 9 * 3600e3).toISOString().replace("T", " ").slice(0, 19); // KST
-const guessCountry = (t) => Object.entries(COUNTRY_BY_NAME).find(([n]) => t.includes(n))?.[1] || null;
+const guessCountry = (t) => Object.entries(COUNTRY_BY_NAME).filter(([n]) => t.includes(n)).sort((a, b) => b[0].length - a[0].length)[0]?.[1] || null; // 긴 이름 먼저 (인도 ↔ 인도네시아, 기니 ↔ 적도기니)
 const scanned = () => !!state.status.last_scan_at;
 
 // ---------- 로그인 ----------
@@ -618,7 +618,7 @@ function renderHome() {
   const spark = () => {
     if (!sc) return "";
     const wk = Array.from({ length: 7 }, (_, i) => newByDay(6 - i)), max = Math.max(...wk.map((x) => Math.max(x.r, x.o)), 1), WD = "일월화수목금토";
-    const LH = 44, W = 300, H = LH * 2 + 18, L0 = 12, R0 = 12, X = (i) => L0 + (i / 6) * (W - L0 - R0); // 좌우 여백 같게 (범례는 그래프 아래로)
+    const LH = 44, GAP = 10, W = 300, H = LH * 2 + GAP + 18, L0 = 12, R0 = 12, X = (i) => L0 + (i / 6) * (W - L0 - R0); // 좌우 여백 같게 (범례는 그래프 아래로)
     const dayN = (i) => { const d = new Date(Date.now() - (6 - i) * DAY); return i === 6 ? "오늘" : WD[d.getDay()]; };
     const lane = (k, name, top) => {
       const base = top + LH - 6, Y = (v) => base - (v / max) * (LH - 28), P = wk.map((x, i) => [X(i), Y(x[k])]);
@@ -634,7 +634,7 @@ function renderHome() {
         <defs><linearGradient id="wkg-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--red)" stop-opacity=".38"/><stop offset="1" stop-color="var(--red)" stop-opacity="0"/></linearGradient>
         <linearGradient id="wkg-o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--orange)" stop-opacity=".38"/><stop offset="1" stop-color="var(--orange)" stop-opacity="0"/></linearGradient></defs>
         <rect class="today" x="${(X(6) - 12).toFixed(1)}" y="2" width="24" height="${H - 4}" rx="8"/>
-        ${lane("r", "경고", 0)}${lane("o", "주의", LH)}${days}</svg></div>
+        ${lane("r", "경고", 0)}${lane("o", "주의", LH + GAP)}${days}</svg></div>
       <div class="wk-leg"><span><i class="lg red"></i>경고</span><span><i class="lg orange"></i>주의</span></div>`;
   };
   $("#kboard").innerHTML = `<div class="card-head"><h2>업체 등급 ${info(levelTip())}</h2>${sc ? "" : `<span class="muted small">스캔 전</span>`}</div>`
@@ -987,8 +987,6 @@ i{font-style:normal;color:#64748B;margin:0 2px 0 6px}em{font-style:normal;font-w
 .ga{display:inline-block;padding:1px 8px;border-radius:6px;background:#EEF1F6;color:#334155;font-size:12px;font-weight:700;white-space:nowrap}.ga.ok{background:#DDF3F0;color:#0B7A70}.ga.no{background:#FBE3E1;color:#C4261A}
 .badge{display:inline-block;padding:1px 9px;border-radius:999px;font-weight:700;font-size:12px;white-space:nowrap}.badge.red{background:#D92D20;color:#fff}.badge.orange{background:#F57C00;color:#2B1400}.badge.none{background:#D7F0E6;color:#0B7A55}@page{size:A4 landscape;margin:0}`;
 function openGuide() {
-  try { localStorage.setItem("edcf_guide_seen", "1"); } catch {}
-  $("#guideNew")?.remove();
   modal(`<h2>이슈 판단 가이드</h2>${GUIDE_HTML}
     <div class="actions"><button class="btn" id="gdPrint">인쇄 · PDF로 저장</button></div>`);
   $("#modal").classList.add("wide", "guide");
@@ -1667,7 +1665,6 @@ setInterval(() => { if (state.job && !state.job.done) renderJob(); }, 1000);
 $("#btnScan").onclick = () => runWorkflow({ task: "quick" }, "지금 스캔");
 $("#btnGuide").onclick = openGuide;
 // 처음 한 번 열어 볼 때까지 NEW 표시
-try { if (localStorage.getItem("edcf_guide_seen")) $("#guideNew").remove(); } catch {}
 $("#btnScan").title = "사업에 연결된 업체를 스캔합니다";
 $("#btnFullScan").onclick = () => { const all = state.companies.length, off = state.companies.filter((c) => !c.focus).length; if (confirm(`등록된 업체 ${all}곳을 모두 스캔합니다 (사업에 연결되지 않은 ${off}곳 포함).\n평소 스캔은 사업에 연결된 ${all - off}곳만 합니다. 진행할까요?`)) runWorkflow({ task: "scan" }, "전체 업체 스캔"); };
 // 스캔 중지: 대기 중이면 바로 취소, 실행 중이면 '중지 요청' → 스캐너가 업체 몇 곳마다 확인해 멈춤
@@ -2105,7 +2102,7 @@ function openProjectEdit(pid) {
   const showSite = () => { $("#siteClear").style.visibility = site.lat == null ? "hidden" : ""; const g = site.lat == null && projectPoint({ name: f0.name.value, country: f0.country.value }); $("#siteState").textContent = site.lat == null ? (g && g.how !== "국가 중심" ? `핀 없음 · 사업명의 ${g.how} 기준` : "핀 없음") : `핀 ${site.lat.toFixed(3)}, ${site.lng.toFixed(3)}`; showZone(); };
   let pk = null; // 지도 라이브러리를 받은 뒤에 사업지 지도를 붙임
   const picker = { set: (v) => pk?.set(v), country: (c, move) => pk?.country(c, move), clear: () => pk?.clear() };
-  ensureGeoLibs().then((ok) => { const el = $("#sitePick"); if (ok && el && el.isConnected) pk = mountSitePicker(el, { ...site, country: f0.country.value || p.country }, (lat, lng) => { site.lat = +lat.toFixed(4); site.lng = +lng.toFixed(4); f0.ll.value = `${site.lat}, ${site.lng}`; showSite(); }); });
+  ensureGeoLibs().then((ok) => { const el = $("#sitePick"); if (ok && el && el.isConnected) pk = mountSitePicker(el, { ...site, country: f0.country.value || p.country }, (lat, lng) => { site.lat = +lat.toFixed(4); site.lng = +lng.toFixed(4); f0.ll.value = `${site.lat}, ${site.lng}`; showSite(); autoCountry(); }); });
   showSite();
   const normC = (x) => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, "");
   // 아는 도시(GEO_CITY, 한글 이름) 먼저 → 넓은 목록(수원국 인구 1만5천 이상 도시, 고른 수원국 먼저)
@@ -2127,7 +2124,18 @@ function openProjectEdit(pid) {
     more.sort((x, y) => ((y[1][4] === cc0) - (x[1][4] === cc0)) || (y[2] - x[2]));
     return [...own, ...more.slice(0, 8 - own.length)];
   };
-  const pickCity = ([k, v]) => { picker.set([v[0], v[1]]); f0.city.value = k; if (!f0.site_en.value) f0.site_en.value = v[2]; $("#citySug").classList.add("hidden"); };
+  // 수원국을 아직 안 골랐으면 사업지(도시·좌표·지도 핀)로 채움: 고른 도시의 나라, 없으면 핀에서 가장 가까운 도시(100km 안)의 나라
+  const autoCountry = async (cc) => {
+    if (f0.country.value) return;
+    if (!cc && site.lat != null) {
+      await loadCityDb();
+      const ll = [site.lat, site.lng], r = Math.PI / 180; let bd = 100;
+      for (const k of Object.keys(cityDb || {})) { if (k === "_src") continue; for (const c of cityDb[k]) { if (Math.abs(c[1] - ll[0]) > 1) continue; const x = Math.sin((c[1] - ll[0]) * r / 2) ** 2 + Math.cos(ll[0] * r) * Math.cos(c[1] * r) * Math.sin((c[2] - ll[1]) * r / 2) ** 2, d = 12742 * Math.asin(Math.sqrt(x)); if (d < bd) { bd = d; cc = k; } } }
+    }
+    if (!cc || !COUNTRY[cc] || f0.country.value || !f0.isConnected) return;
+    f0.country.value = cc; picker.country(cc, false); zoneSel = ""; showZone();
+  };
+  const pickCity = ([k, v]) => { picker.set([v[0], v[1]]); autoCountry(v[4]); f0.city.value = k; if (!f0.site_en.value) f0.site_en.value = v[2]; $("#citySug").classList.add("hidden"); };
   // 목록에 없는 도시: 적은 이름을 '지도에 보일 이름'으로 쓰고, 위치는 지도에서 직접 찍음
   const freeCity = () => { const t = f0.city.value.trim(); if (!t) return; f0.site_en.value = t; $("#citySug").classList.add("hidden"); toast(site.lat == null ? `'${t}'(으)로 적어 두었습니다. 아래 지도에서 위치를 눌러 핀을 놓아 주세요` : `지도에 보일 이름을 '${t}'(으)로 바꿨습니다`, 5000); };
   // 목록(수원국 인구 1천 이상 도시)에 없는 곳: 온라인 지도(OpenStreetMap 검색)에서 이름으로 찾음. 버튼을 눌렀을 때만 한 번 물어봄. 회사망에서 막히면 안내
@@ -2561,7 +2569,7 @@ function openCompanyForm(cid = null) {
 $("#btnAddCompany").onclick = () => openCompanyForm(null);
 // 넓은 도시 목록 (GeoNames, tools/build_cities.py 로 만듦): 사업 등록 창에서 도시를 처음 찾을 때 한 번만 받음
 let cityDb = null, cityDbP = null;
-const loadCityDb = () => cityDbP || (cityDbP = fetch("assets/cities.json?v=2").then((r) => r.ok ? r.json() : null).then((d) => { cityDb = d; }).catch(() => { cityDbP = null; }));
+const loadCityDb = () => cityDbP || (cityDbP = fetch("assets/cities.json?v=3").then((r) => r.ok ? r.json() : null).then((d) => { cityDb = d; }).catch(() => { cityDbP = null; }));
 // 사업 고르기 칸: 수원국별로 묶고(가나다순) 그 안에서 사업명 가나다순. 내가 고칠 수 있는 진행 중 사업만
 function projOptions(pred = (p) => canEditProject(p) && live(p)) {
   const by = {};
