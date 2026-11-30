@@ -22,7 +22,7 @@ const measure = (rootSel) => {
   // 높이
   const ctrls = [...R.querySelectorAll('button, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), select, a.btn')].filter((el) => vis(el) && !el.closest('.leaflet-container, .radar, .rp-page'));
   const badH = [];
-  ctrls.forEach((el) => { const h = Math.round(el.getBoundingClientRect().height); if (h < 20 || el.matches('.x-close, .xbtn, .kx, .itip, .rdot, .cpin, .gpin, .rk, .ev-chip, .ev-more, .d-back, .co-name, .cn, .pname, .u-link') || el.closest('.seg, .sw, .acct-menu, .scope-switch, #coFindSug')) return; // 글자 버튼 · 줄 전체가 버튼인 것은 높이 규격 대상이 아님
+  ctrls.forEach((el) => { const h = Math.round(el.getBoundingClientRect().height); if (h < 20 || el.matches('.x-close, .xbtn, .kx, .itip, .pl-nt, .rdot, .cpin, .gpin, .rk, .ev-chip, .ev-more, .d-back, .co-name, .cn, .pname, .u-link') || el.closest('.seg, .sw, .acct-menu, .scope-switch, #coFindSug')) return; // 글자 버튼 · 줄 전체가 버튼인 것은 높이 규격 대상이 아님
     if (!window.__H.some((v) => Math.abs(v - h) <= 1)) badH.push(`${h}px ${name(el)} "${txt(el)}"`); });
   // 붙은 간격: 버튼·입력칸·고르기 칸·칩
   const parts = [...R.querySelectorAll('button, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), select, a.btn, .badge, .tag, .count')].filter((el) => vis(el) && !el.closest('.leaflet-container, .radar, .rp-page, .seg, .sw, .scope-switch'));
