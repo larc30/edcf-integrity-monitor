@@ -1855,12 +1855,12 @@ function pjListRow(p, sc) {
   const open = pjState.open === p.id;
   return `<div class="pl-item ${open ? "open" : ""} ${live(p) ? "" : "done"}">
     <div class="pl-row" data-pl="${p.id}" role="button" tabindex="0">
-      <span class="pl-name" title="${esc(p.name)}"><span class="pl-nt">${esc(p.name)}</span>${live(p) ? "" : `<span class="tag">완료</span>`}${canEditProject(p) ? `<button type="button" class="ibtn pl-edit" data-edit-proj="${p.id}" title="수정" aria-label="${esc(p.name)} 수정">${PENCIL}</button><button type="button" class="ibtn del pl-del" data-del-proj="${p.id}" title="삭제" aria-label="${esc(p.name)} 삭제">${TRASH}</button>` : ""}</span>
+      <span class="pl-name" title="${esc(p.name)}">${canEditProject(p) ? `<button type="button" class="pl-nt" data-edit-proj="${p.id}">${esc(p.name)}</button>` : `<span class="pl-nt">${esc(p.name)}</span>`}${live(p) ? "" : `<span class="tag">완료</span>`}</span>
       <span class="pl-ctry">${esc(COUNTRY[p.country] || "")}</span>
       <span class="pl-team">${esc(teamName(p.team))}</span>
       <span class="pl-roles">${ROLES.map((r) => `<span class="${n[r] ? "" : "zero"}">${roleTag(r)}<b>${n[r] || 0}</b></span>`).join("")}</span>
       <span class="pl-risk pj-sum">${!cs.size ? "" : sc ? (["red", "orange"].filter((lv) => t[lv]).map((lv) => `<span class="${lv}">${LEVEL[lv]} ${t[lv]}</span>`).join("") || `<span class="ok">이상 없음</span>`) : ""}</span>
-      <span class="pl-caret"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      <span class="pl-caret ibtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
     </div>
     ${open ? projectCard(p, sc) : ""}
   </div>`;
@@ -1939,7 +1939,7 @@ function projectCard(p, sc) {
   const dist = !total ? "" : `<div class="pj-dist"><div class="pj-bar">${sc ? ["red", "orange", "none"].filter((lv) => t[lv]).map((lv) => `<i class="${lv}" style="flex:${t[lv]}"></i>`).join("") : `<i class="pending" style="flex:1"></i>`}</div>
     <div class="pj-sum">${sc ? (["red", "orange"].filter((lv) => t[lv]).map((lv) => `<span class="${lv}">${LEVEL[lv]} ${t[lv]}</span>`).join("") || `<span class="ok">이상 없음</span>`) : ""}<span class="tot">/ ${total}개</span></div></div>`;
   return `<div class="pbox ${live(p) ? "" : "done"} ${canEditProject(p) ? "" : "ro"}">
-    <div class="pbox-head"><button class="pname" ${canEditProject(p) ? `data-edit-proj="${p.id}"` : `data-open-proj="${p.id}"`} title="눌러서 사업명·수원국·담당 수정">${esc(p.name)}</button>${live(p) ? "" : `<span class="tag">완료</span>`}${p.country ? `<span class="ctry">${esc(COUNTRY[p.country] || p.country)}</span>` : ""}</div>
+    <div class="pbox-head"><button class="pname" ${canEditProject(p) ? `data-edit-proj="${p.id}"` : `data-open-proj="${p.id}"`} >${esc(p.name)}</button>${live(p) ? "" : `<span class="tag">완료</span>`}${p.country ? `<span class="ctry">${esc(COUNTRY[p.country] || p.country)}</span>` : ""}</div>
     ${dist}
     <div class="pbox-body">${ROLES.map((role) => {
       const rr = rows.filter((r) => r.e.role === role).sort(byOrder);
@@ -1955,7 +1955,7 @@ function projectCard(p, sc) {
         <div class="drop-hint">끌어다 놓기</div>
       </div>`;
     }).join("")}</div>
-    <div class="pbox-foot">${ownerTag(p)}${canEditProject(p) ? "" : `<span class="muted small">보기 전용 (다른 팀 사업)</span>`}<span class="pf-act ${canEditProject(p) ? "" : "hidden"}"><button type="button" class="ibtn" data-edit-proj="${p.id}" title="수정" aria-label="${esc(p.name)} 수정">${PENCIL}</button><button type="button" class="ibtn del" data-del-proj="${p.id}" title="삭제" aria-label="${esc(p.name)} 삭제">${TRASH}</button></span></div>
+    <div class="pbox-foot">${ownerTag(p)}${canEditProject(p) ? "" : `<span class="muted small">보기 전용 (다른 팀 사업)</span>`}</div>
   </div>`;
 }
 $("#sideSearch").addEventListener("input", () => renderProjects());
