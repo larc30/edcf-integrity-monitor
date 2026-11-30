@@ -2065,15 +2065,22 @@ function openProjectEdit(pid) {
     st.className = "small warn-t"; st.textContent = `핀이 ${COUNTRY[cc] || cc} 밖${off.near ? ` · ${off.near}` : ""}`;
   };
   let pk = null; // 지도 라이브러리를 받은 뒤에 사업지 지도를 붙임
+  let autoCC = null;   // 사업지로 자동으로 채운 수원국 (직접 고른 것이 아니면 핀을 옮길 때 따라 바뀜)
+  let cityPick = null; // 목록에서 고른 도시 {ll, en}: 핀을 다른 곳에 놓으면 도시 칸과 자동으로 넣은 지도 이름을 비움
+  const dropCity = (lat, lng) => {
+    if (cityPick && cityPick.free) { cityPick = { ll: [lat, lng], en: null }; return; } // 목록에 없는 도시를 적어 두고 처음 놓는 핀
+    if (cityPick && Math.abs(lat - cityPick.ll[0]) < 0.02 && Math.abs(lng - cityPick.ll[1]) < 0.02) return;
+    f0.city.value = ""; if (cityPick && cityPick.en && f0.site_en.value === cityPick.en) f0.site_en.value = ""; cityPick = null;
+  };
   const picker = { set: (v) => pk?.set(v), country: (c, move) => pk?.country(c, move), clear: () => pk?.clear() };
-  ensureGeoLibs().then((ok) => { const el = $("#sitePick"); if (ok && el && el.isConnected) pk = mountSitePicker(el, { ...site, country: f0.country.value || p.country }, (lat, lng) => { site.lat = +lat.toFixed(4); site.lng = +lng.toFixed(4); f0.ll.value = `${site.lat}, ${site.lng}`; showSite(); autoCountry(); }); });
+  ensureGeoLibs().then((ok) => { const el = $("#sitePick"); if (ok && el && el.isConnected) pk = mountSitePicker(el, { ...site, country: f0.country.value || p.country }, (lat, lng) => { site.lat = +lat.toFixed(4); site.lng = +lng.toFixed(4); f0.ll.value = `${site.lat}, ${site.lng}`; dropCity(site.lat, site.lng); showSite(); autoCountry().then(checkSite); }); });
   showSite();
   const normC = (x) => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, "");
   // 아는 도시(GEO_CITY, 한글 이름) 먼저 → 넓은 목록(수원국 인구 1만5천 이상 도시, 고른 수원국 먼저)
   const cityHits = (q) => {
     if (!q) return [];
     const st = (k, v) => normC(k).startsWith(q) || normC(v[2]).startsWith(q);
-    const cc0 = f0.country.value;
+    const cc0 = f0.country.value === autoCC ? "" : f0.country.value; // 자동으로 채운 수원국은 도시 찾기를 그 나라로 좁히지 않음
     const own = Object.entries(GEO_CITY).filter(([k, v]) => normC(k).includes(q) || normC(v[2]).includes(q) || (v[3] && normC(v[3]).includes(q)))
       .filter(([, v]) => { const c = cc0 && ccAt(v, 60); return !c || c === cc0; }) // 수원국을 골랐으면 그 나라 도시만
       .sort((x, y) => st(y[0], y[1]) - st(x[0], x[1])).slice(0, 8);
@@ -2100,17 +2107,18 @@ function openProjectEdit(pid) {
     return cc;
   };
   const autoCountry = async (cc) => {
-    if (f0.country.value) return;
+    const free = () => !f0.country.value || f0.country.value === autoCC; // 비어 있거나 자동으로 채운 것일 때만 바꿈 (직접 고른 수원국은 그대로)
+    if (!free()) return;
     if (!cc && site.lat != null) { await loadCityDb(); if (site.lat != null) cc = ccAt([site.lat, site.lng], 100); }
-    if (!cc || !COUNTRY[cc] || f0.country.value || !f0.isConnected) return;
-    f0.country.value = cc; picker.country(cc, false); zoneSel = ""; showZone();
+    if (!cc || !COUNTRY[cc] || !free() || !f0.isConnected || f0.country.value === cc) return;
+    f0.country.value = autoCC = cc; picker.country(cc, false); zoneSel = ""; showZone(); showSite();
   };
-  const pickCity = ([k, v]) => { picker.set([v[0], v[1]]); autoCountry(v[4]); f0.city.value = k; if (!f0.site_en.value) f0.site_en.value = v[2]; $("#citySug").classList.add("hidden"); };
+  const pickCity = ([k, v]) => { const mine = !f0.site_en.value || (cityPick && f0.site_en.value === cityPick.en); cityPick = { ll: [v[0], v[1]], en: mine ? v[2] : null }; picker.set([v[0], v[1]]); autoCountry(v[4]); f0.city.value = k; if (mine) f0.site_en.value = v[2]; $("#citySug").classList.add("hidden"); };
   // 목록에 없는 도시: 적은 이름을 '지도에 보일 이름'으로 쓰고, 위치는 지도에서 직접 찍음
-  const freeCity = () => { const t = f0.city.value.trim(); if (!t) return; f0.site_en.value = t; $("#citySug").classList.add("hidden"); toast(site.lat == null ? `'${t}'(으)로 적어 두었습니다. 아래 지도에서 위치를 눌러 핀을 놓아 주세요` : `지도에 보일 이름을 '${t}'(으)로 바꿨습니다`, 5000); };
+  const freeCity = () => { const t = f0.city.value.trim(); if (!t) return; if (site.lat == null) cityPick = { free: true }; f0.site_en.value = t; $("#citySug").classList.add("hidden"); toast(site.lat == null ? `'${t}'(으)로 적어 두었습니다. 아래 지도에서 위치를 눌러 핀을 놓아 주세요` : `지도에 보일 이름을 '${t}'(으)로 바꿨습니다`, 5000); };
   // 목록(수원국 인구 1천 이상 도시)에 없는 곳: 온라인 지도(OpenStreetMap 검색)에서 이름으로 찾음. 버튼을 눌렀을 때만 한 번 물어봄. 회사망에서 막히면 안내
   const webCity = async () => {
-    const q = f0.city.value.trim(), el = $("#citySug"), cc = f0.country.value;
+    const q = f0.city.value.trim(), el = $("#citySug"), cc = f0.country.value === autoCC ? "" : f0.country.value;
     if (!q) return;
     el.innerHTML = `<div class="muted small">온라인 지도에서 찾는 중입니다</div>`; el.classList.remove("hidden");
     try {
@@ -2120,7 +2128,7 @@ function openProjectEdit(pid) {
       if (!el.isConnected) return;
       if (!Array.isArray(list) || !list.length) { el.innerHTML = `<div class="muted small">온라인 지도에서도 '${esc(q)}'을(를) 찾지 못했습니다${cc ? ` (${esc(COUNTRY[cc] || cc)} 안에서 찾음)` : ""}. 영문 표기로 다시 적거나 지도에서 직접 눌러 주세요</div><button type="button" data-cfree="1"><b>'${esc(q)}' 그대로 쓰기</b><span>위치는 지도에서 직접 누르기</span></button>`; }
       else el.innerHTML = list.map((x, i) => `<button type="button" data-cw="${i}"><b>${esc(x.name || String(x.display_name).split(",")[0])}</b><span>${esc(String(x.display_name || "").split(",").slice(1, 4).join(",").trim())}</span></button>`).join("");
-      $$("[data-cw]", el).forEach((b) => b.onmousedown = (e) => { e.preventDefault(); const x = list[+b.dataset.cw]; picker.set([+x.lat, +x.lon]); f0.site_en.value = x.name || String(x.display_name).split(",")[0]; el.classList.add("hidden"); });
+      $$("[data-cw]", el).forEach((b) => b.onmousedown = (e) => { e.preventDefault(); const x = list[+b.dataset.cw]; cityPick = { ll: [+x.lat, +x.lon], en: null }; picker.set([+x.lat, +x.lon]); f0.site_en.value = x.name || String(x.display_name).split(",")[0]; el.classList.add("hidden"); });
       $$("[data-cfree]", el).forEach((b) => b.onmousedown = (e) => { e.preventDefault(); freeCity(); });
     } catch { if (el.isConnected) { el.innerHTML = `<div class="muted small">온라인 지도에 연결하지 못했습니다 (회사망에서 막혔을 수 있습니다). 구글 지도에서 좌표를 복사해 '좌표 붙여넣기'에 넣거나 지도에서 직접 눌러 주세요</div>`; } }
   };
@@ -2140,12 +2148,11 @@ function openProjectEdit(pid) {
   f0.ll.onchange = () => {
     const m = f0.ll.value.match(/(-?\d+(?:\.\d+)?)[^\d-]+(-?\d+(?:\.\d+)?)/);
     if (!m || Math.abs(+m[1]) > 90 || Math.abs(+m[2]) > 180) return toast("좌표를 읽지 못했습니다. 예: 23.81, 90.41");
-    f0.city.value = ""; // 좌표를 직접 넣으면 앞서 고른 도시 이름은 지움
     picker.set([+m[1], +m[2]]);
   };
   const clearSite = () => { site.lat = site.lng = null; f0.ll.value = ""; f0.city.value = ""; f0.site_en.value = ""; picker.clear(); showSite(); };
   f0.country.onchange = async () => {
-    const cc = f0.country.value;
+    const cc = f0.country.value; autoCC = null; // 직접 고른 수원국
     zoneSel = ""; showZone();
     if (cc && site.lat != null && await siteMismatch(cc, [site.lat, site.lng]) && f0.country.value === cc) clearSite(); // 다른 나라에 찍힌 핀은 지움
     if (f0.country.value === cc) { picker.country(cc, site.lat == null); checkSite(); }
