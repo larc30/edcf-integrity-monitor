@@ -3191,3 +3191,10 @@ button.pl-nt:hover { color: var(--accent-2); }
 .pl-item.open > .pl-row { background: color-mix(in srgb, var(--text) 4%, transparent); }
 button.pl-caret { border: 0; padding: 0; cursor: pointer; }
 .pl-item.open .pl-caret { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* 사업 목록: 펼치기 버튼은 줄 맨 앞(사업명 앞), 사업명은 올리면 밑줄 */
+.pl-row { grid-template-columns: 1.75rem minmax(0, 1fr) 7em 7.5em 17.5em 9em; }
+.pl-row .pl-caret { order: -1; }
+button.pl-nt:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1200px) { .pl-row { grid-template-columns: 1.75rem minmax(0, 1fr) 6em 15em 7em; } }
+@media (max-width: 760px) { .pl-row { grid-template-columns: 1.75rem minmax(0, 1fr) auto; } }
