@@ -2065,7 +2065,6 @@ function openProjectEdit(pid) {
     st.className = "small warn-t"; st.textContent = `핀이 ${COUNTRY[cc] || cc} 밖${off.near ? ` · ${off.near}` : ""}`;
   };
   let pk = null; // 지도 라이브러리를 받은 뒤에 사업지 지도를 붙임
-  let autoCC = null;   // 사업지로 자동으로 채운 수원국 (직접 고른 것이 아니면 핀을 옮길 때 따라 바뀜)
   let cityPick = null; // 목록에서 고른 도시 {ll, en}: 핀을 다른 곳에 놓으면 도시 칸과 자동으로 넣은 지도 이름을 비움
   const dropCity = (lat, lng) => {
     if (cityPick && cityPick.free) { cityPick = { ll: [lat, lng], en: null }; return; } // 목록에 없는 도시를 적어 두고 처음 놓는 핀
@@ -2080,13 +2079,14 @@ function openProjectEdit(pid) {
   const cityHits = (q) => {
     if (!q) return [];
     const st = (k, v) => normC(k).startsWith(q) || normC(v[2]).startsWith(q);
-    const cc0 = f0.country.value === autoCC ? "" : f0.country.value; // 자동으로 채운 수원국은 도시 찾기를 그 나라로 좁히지 않음
+    const cc0 = f0.country.value; // 고른 수원국의 도시를 먼저 보여 주되 다른 나라 도시도 찾음 (도시를 고르면 수원국이 따라 바뀜)
+    const mine = (v) => !!cc0 && ccAt(v, 60) === cc0;
     const own = Object.entries(GEO_CITY).filter(([k, v]) => normC(k).includes(q) || normC(v[2]).includes(q) || (v[3] && normC(v[3]).includes(q)))
-      .filter(([, v]) => { const c = cc0 && ccAt(v, 60); return !c || c === cc0; }) // 수원국을 골랐으면 그 나라 도시만
-      .sort((x, y) => st(y[0], y[1]) - st(x[0], x[1])).slice(0, 8);
+      .map((x) => [x[0], x[1], mine(x[1])]).sort((x, y) => (y[2] - x[2]) || (st(y[0], y[1]) - st(x[0], x[1]))).slice(0, 8).map((x) => [x[0], x[1]]);
     if (own.length >= 8 || !cityDb || q.length < 2) return own;
     const seen = new Set(own.map(([, v]) => normC(v[2]))), more = [];
-    for (const cc of cc0 ? [cc0] : Object.keys(cityDb).filter((k) => k !== "_src")) {
+    const all = Object.keys(cityDb).filter((k) => k !== "_src");
+    for (const cc of cc0 && cityDb[cc0] ? [cc0, ...all.filter((k) => k !== cc0)] : all) {
       for (const r of cityDb[cc] || []) {
         const en = normC(r[0]);
         if (seen.has(en) || !(en.includes(q) || (r[3] && normC(r[3]).includes(q)))) continue;
@@ -2107,18 +2107,17 @@ function openProjectEdit(pid) {
     return cc;
   };
   const autoCountry = async (cc) => {
-    const free = () => !f0.country.value || f0.country.value === autoCC; // 비어 있거나 자동으로 채운 것일 때만 바꿈 (직접 고른 수원국은 그대로)
-    if (!free()) return;
+    // 수원국 · 도시 · 핀 가운데 마지막에 바꾼 것을 나머지가 따라감: 도시를 고르거나 핀을 놓으면 수원국이 그 나라로
     if (!cc && site.lat != null) { await loadCityDb(); if (site.lat != null) cc = ccAt([site.lat, site.lng], 100) || ccAt([site.lat, site.lng], 400); } // 도시가 드문 곳은 넓혀서 찾음
-    if (!cc || !COUNTRY[cc] || !free() || !f0.isConnected || f0.country.value === cc) return;
-    f0.country.value = autoCC = cc; picker.country(cc, false); zoneSel = ""; showZone(); showSite();
+    if (!cc || !COUNTRY[cc] || !f0.isConnected || f0.country.value === cc) return;
+    f0.country.value = cc; picker.country(cc, false); zoneSel = ""; showZone(); showSite();
   };
   const pickCity = ([k, v]) => { const mine = !f0.site_en.value || (cityPick && f0.site_en.value === cityPick.en); cityPick = { ll: [v[0], v[1]], en: mine ? v[2] : null }; picker.set([v[0], v[1]]); autoCountry(v[4]); f0.city.value = k; if (mine) f0.site_en.value = v[2]; $("#citySug").classList.add("hidden"); };
   // 목록에 없는 도시: 적은 이름을 '지도에 보일 이름'으로 쓰고, 위치는 지도에서 직접 찍음
   const freeCity = () => { const t = f0.city.value.trim(); if (!t) return; if (site.lat == null) cityPick = { free: true }; f0.site_en.value = t; $("#citySug").classList.add("hidden"); toast(site.lat == null ? `'${t}'(으)로 적어 두었습니다. 아래 지도에서 위치를 눌러 핀을 놓아 주세요` : `지도에 보일 이름을 '${t}'(으)로 바꿨습니다`, 5000); };
   // 목록(수원국 인구 1천 이상 도시)에 없는 곳: 온라인 지도(OpenStreetMap 검색)에서 이름으로 찾음. 버튼을 눌렀을 때만 한 번 물어봄. 회사망에서 막히면 안내
   const webCity = async () => {
-    const q = f0.city.value.trim(), el = $("#citySug"), cc = f0.country.value === autoCC ? "" : f0.country.value;
+    const q = f0.city.value.trim(), el = $("#citySug"), cc = f0.country.value;
     if (!q) return;
     el.innerHTML = `<div class="muted small">온라인 지도에서 찾는 중입니다</div>`; el.classList.remove("hidden");
     try {
@@ -2152,7 +2151,7 @@ function openProjectEdit(pid) {
   };
   const clearSite = () => { site.lat = site.lng = null; f0.ll.value = ""; f0.city.value = ""; f0.site_en.value = ""; picker.clear(); showSite(); };
   f0.country.onchange = async () => {
-    const cc = f0.country.value; autoCC = null; // 직접 고른 수원국
+    const cc = f0.country.value;
     zoneSel = ""; showZone();
     if (cc && site.lat != null && await siteMismatch(cc, [site.lat, site.lng]) && f0.country.value === cc) clearSite(); // 다른 나라에 찍힌 핀은 지움
     if (f0.country.value === cc) { picker.country(cc, site.lat == null); checkSite(); }
