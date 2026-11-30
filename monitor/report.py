@@ -23,9 +23,9 @@ COLORS = {  # (글자색, 옅은 배경, 이름)
     "yellow": ("#64748B", "#EEF1F5", "참고"),  # 등급 3단계(경고·주의·정상) — yellow 는 참고 이력
     "none": ("#0D9488", "#E2F4F2", "정상"),
 }
-TEXT, TEXT2, MUTED, LINE, SOFT, BG, PANEL = "#0B1220", "#3D4A63", "#6B7690", "#E3E7EF", "#EEF1F6", "#F3F5FA", "#FFFFFF"
+TEXT, TEXT2, MUTED, LINE, SOFT, BG = "#0B1220", "#3D4A63", "#6B7690", "#E3E7EF", "#EEF1F6", "#F3F5FA"
 BG2 = "#F7F8FC"  # 메일 안쪽 바탕 (카드가 떠 보이게)
-ACCENT, ACCENT2, NAVY, LINK = "#5B5BF0", "#0891B2", "#0A0F1E", "#5B5BF0"
+ACCENT, LINK = "#5B5BF0", "#5B5BF0"
 E = html.escape
 ROLE_ORDER = {"F/S": 0, "컨설턴트": 1, "본구매": 2}  # 사업 진행 순서
 
@@ -90,18 +90,6 @@ def _badge(level: str) -> str:
             f'font-weight:700;color:{fg};background:{bg};white-space:nowrap;">{label}</span>')
 
 
-def _pill(text: str, fg: str = TEXT2, bg: str = SOFT) -> str:
-    return (f'<span style="display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;line-height:18px;'
-            f'font-weight:600;color:{fg};background:{bg};white-space:nowrap;">{E(text)}</span>')
-
-
-def _eng_text(engs: list[dict]) -> str:
-    return "<br>".join(
-        f"{E(e.get('project_name') or '-')} · {E(e.get('role') or '-')} · {E(e.get('stage') or '계약')}{' ' + str(e['rank']) + '순위' if e.get('rank') else ''}"
-        for e in sorted(engs, key=lambda e: ROLE_ORDER.get(e.get("role"), 9))
-    ) or "사업 미연결"
-
-
 def _meta(*names: str) -> dict:
     """meta 문서 몇 개 (없거나 읽기 실패면 빈 값: 메일이 이것 때문에 멈추지 않게)"""
     try:
@@ -138,8 +126,6 @@ def build() -> tuple[str, str, list[str]]:
     cutoff = (now.date() - datetime.timedelta(days=30)).isoformat()
     is_recent = lambda f: f.get("source_type") != "news" or not f.get("published_at") or f["published_at"] >= cutoff
     hot = [g for g in groups if g[0].get("level") in ("red", "orange") and any(is_recent(f) for f in g)]
-    old_hot = [g for g in groups if g[0].get("level") in ("red", "orange") and g not in hot]
-    mild = [g for g in groups if g[0].get("level") not in ("red", "orange")]
     hot.sort(key=lambda g: str(g[0].get("published_at") or ""), reverse=True)
     hot.sort(key=lambda g: -LEVEL_ORDER.get(g[0].get("level"), 0))
     official = [g for g in hot if g[0].get("source_type") != "news"]

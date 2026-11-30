@@ -559,7 +559,7 @@ def check() -> None:
         anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY).messages.create(
             model=config.CLAUDE_MODEL, max_tokens=16, output_config={"effort": "low"}, messages=[{"role": "user", "content": "ping"}])
     except Exception as e:
-        log.warning("Claude 연결 확인 실패: %r", e)
+        log.warning("Claude 연결 확인 실패: %s %s", type(e).__name__, getattr(e, "status_code", "") or "")
         CLAUDE_ERROR = str(e)
 
 
@@ -581,6 +581,7 @@ def analyze(company: dict, engagements: list[dict], articles: list[dict], keywor
                     results.append(r)
             return results, "claude"
         except Exception as e:
-            log.warning("Claude 분석 실패 → 규칙 기반으로 대체: %r", e)
+            # 공개 로그: 오류 문구에는 기사 제목(업체 이름)이 섞일 수 있어 종류만. 내용은 실행 기록의 claude_error 에
+            log.warning("Claude 분석 실패 → 규칙 기반으로 대체: %s %s", type(e).__name__, getattr(e, "status_code", "") or "")
             CLAUDE_ERROR = str(e)
     return _rule_based(company, articles, keywords), "rule"

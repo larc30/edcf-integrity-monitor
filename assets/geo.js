@@ -136,7 +136,7 @@ function geoDoc() { return ctx.state.geo || {}; }
 // 특별여행주의보: 새 방식으로 읽은 것(special_partial 이 적힌 것)만 인정. 예전 저장본은 응답에 든 모든 나라를 발령 중으로 적어 둬서 믿지 않음
 const isSpecial = (a) => !!(a && a.special && a.special_partial !== undefined);
 function allEvents() {
-  const stored = (geoDoc().events || []).filter((e) => e.type !== "quake" || !e.mag || e.mag >= QUAKE_MIN).map((e) => ({ ...e, ms: evMs(e) }));
+  const stored = (geoDoc().events || []).filter((e) => e.type !== "quake" || !e.mag || e.mag >= QUAKE_MIN).map((e) => ({ ...e, url: /^https?:\/\//i.test(e.url || "") ? e.url : "", ms: evMs(e) })); // 링크 주소는 http(s) 만
   const out = [...stored];
   const have = new Set(stored.map((e) => e.id));
   for (const q of live.quakes || []) if (!have.has(q.id)) out.push(q);

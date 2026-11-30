@@ -13,3 +13,4 @@ tools/manual/vid/
 tools/manual/pg/
 tools/manual/manual.html
 tools/manual/manual.pdf
+*.tmp

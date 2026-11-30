@@ -9,9 +9,6 @@ import time
 
 log = logging.getLogger(__name__)
 
-# 100만 토큰당 달러 (입력, 출력). 모르는 모델은 금액 없이 토큰만 보여 줌
-PRICE = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.0, 10.0)}
-
 _t0 = time.time()
 _claude: dict[str, list[int]] = {}  # model → [입력, 출력, 호출 수]
 _reads = [0]  # 이번 실행에서 검사 프로그램이 읽은 Firestore 문서 수 (store 의 질의 함수가 셈)
@@ -32,11 +29,6 @@ def track(resp, model: str) -> None:
         a[2] += 1
     except Exception:
         pass
-
-
-def cost_usd(model: str, n_in: int, n_out: int) -> float | None:
-    p = PRICE.get(model)
-    return None if not p else (n_in * p[0] + n_out * p[1]) / 1e6
 
 
 def fetch_actual() -> tuple[str, dict] | None:
