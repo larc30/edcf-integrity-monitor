@@ -1855,7 +1855,7 @@ function pjListRow(p, sc) {
   const open = pjState.open === p.id;
   return `<div class="pl-item ${open ? "open" : ""} ${live(p) ? "" : "done"}">
     <div class="pl-row" data-pl="${p.id}" role="button" tabindex="0">
-      <span class="pl-name" title="${esc(p.name)}"><span class="pl-nt">${esc(p.name)}</span>${live(p) ? "" : `<span class="tag">완료</span>`}${canEditProject(p) ? `<button type="button" class="ibtn pl-edit" data-edit-proj="${p.id}" title="수정" aria-label="${esc(p.name)} 수정">${PENCIL}</button>` : ""}</span>
+      <span class="pl-name" title="${esc(p.name)}"><span class="pl-nt">${esc(p.name)}</span>${live(p) ? "" : `<span class="tag">완료</span>`}${canEditProject(p) ? `<button type="button" class="ibtn pl-edit" data-edit-proj="${p.id}" title="수정" aria-label="${esc(p.name)} 수정">${PENCIL}</button><button type="button" class="ibtn del pl-del" data-del-proj="${p.id}" title="삭제" aria-label="${esc(p.name)} 삭제">${TRASH}</button>` : ""}</span>
       <span class="pl-ctry">${esc(COUNTRY[p.country] || "")}</span>
       <span class="pl-team">${esc(teamName(p.team))}</span>
       <span class="pl-roles">${ROLES.map((r) => `<span class="${n[r] ? "" : "zero"}">${roleTag(r)}<b>${n[r] || 0}</b></span>`).join("")}</span>

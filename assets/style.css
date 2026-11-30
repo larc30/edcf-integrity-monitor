@@ -3176,3 +3176,6 @@ html:not(.lite) .rdot.red::before { animation: geoSpin 7s linear infinite, ringB
 .pjf .pjf-l .site-f { margin-top: auto; min-height: var(--h-s); gap: 12px; justify-content: flex-start; }
 .pjf .pjf-l .site-f .pjf-done { margin-top: 0; }
 .pjf .pjf-l .site-f #siteClear { margin-left: auto; }
+
+/* 사업 관리 목록: 연필 옆 휴지통 (카드 보기와 같은 두 버튼) */
+.pl-name .pl-del { flex: none; margin-left: -2px; }
