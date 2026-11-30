@@ -1854,13 +1854,13 @@ function pjListRow(p, sc) {
   const t = { red: 0, orange: 0 }; cs.forEach((c) => { if (t[c.risk] != null) t[c.risk]++; });
   const open = pjState.open === p.id;
   return `<div class="pl-item ${open ? "open" : ""} ${live(p) ? "" : "done"}">
-    <div class="pl-row" data-pl="${p.id}" role="button" tabindex="0">
+    <div class="pl-row">
       <span class="pl-name" title="${esc(p.name)}">${canEditProject(p) ? `<button type="button" class="pl-nt" data-edit-proj="${p.id}">${esc(p.name)}</button>` : `<span class="pl-nt">${esc(p.name)}</span>`}${live(p) ? "" : `<span class="tag">완료</span>`}</span>
       <span class="pl-ctry">${esc(COUNTRY[p.country] || "")}</span>
       <span class="pl-team">${esc(teamName(p.team))}</span>
       <span class="pl-roles">${ROLES.map((r) => `<span class="${n[r] ? "" : "zero"}">${roleTag(r)}<b>${n[r] || 0}</b></span>`).join("")}</span>
       <span class="pl-risk pj-sum">${!cs.size ? "" : sc ? (["red", "orange"].filter((lv) => t[lv]).map((lv) => `<span class="${lv}">${LEVEL[lv]} ${t[lv]}</span>`).join("") || `<span class="ok">이상 없음</span>`) : ""}</span>
-      <span class="pl-caret ibtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+      <button type="button" class="pl-caret ibtn" data-pl="${p.id}" aria-expanded="${open}" title="${open ? "접기" : "펼치기"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
     </div>
     ${open ? projectCard(p, sc) : ""}
   </div>`;
@@ -1902,7 +1902,7 @@ function renderProjects() {
   const board = $("#projBoard"); board.className = view === "list" ? "pj-list" : "pj-grid";
   board.innerHTML = (view === "list" ? ps.map((p) => pjListRow(p, sc)) : ps.map((p) => projectCard(p, sc))).join("")
     || `<div class="empty">${pq ? "찾는 사업이 없습니다" : state.projects.length ? "우리 팀 사업이 없습니다." : "사업이 없습니다. 오른쪽 위에서 새 사업을 추가하세요."}</div>`;
-  $$("#projBoard [data-pl]").forEach((el) => { const go = (e) => { if (e?.target?.closest?.("[data-edit-proj], [data-del-proj]")) return; pjState.open = pjState.open === el.dataset.pl ? null : el.dataset.pl; renderProjects(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") go(e); }; });
+  $$("#projBoard [data-pl]").forEach((el) => { el.onclick = () => { pjState.open = pjState.open === el.dataset.pl ? null : el.dataset.pl; renderProjects(); }; }); // 펼치기는 줄 끝 버튼으로만 (사업명 = 수정 창)
   bindDnd();
 }
 // 단계 선택 상자 (진행 순서: 입찰중 → 우선협상 → 계약)
