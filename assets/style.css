@@ -3184,3 +3184,10 @@ html:not(.lite) .rdot.red::before { animation: geoSpin 7s linear infinite, ringB
 button.pl-nt { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 button.pl-nt:hover { color: var(--accent-2); }
 .pl-caret.ibtn { flex: none; }
+
+/* 사업 목록: 펼치기는 줄 끝 버튼으로만 (줄 전체는 누르는 곳이 아님) */
+.pl-row { cursor: default; }
+.pl-row:hover { background: none; }
+.pl-item.open > .pl-row { background: color-mix(in srgb, var(--text) 4%, transparent); }
+button.pl-caret { border: 0; padding: 0; cursor: pointer; }
+.pl-item.open .pl-caret { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
