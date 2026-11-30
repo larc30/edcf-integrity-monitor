@@ -6,7 +6,7 @@ import {
   query, where, orderBy, limit, writeBatch, increment,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, ALLOWED_EMAILS, GITHUB_REPO, SUPER_ADMIN, SUPER_ADMINS, TEAMS, MANUAL } from "./firebase-config.js?v=34";
-import { initGeo, renderGeo, mountSitePicker, ensureGeoLibs, GEO_CITY, GEO_COUNTRY, siteAlert, siteOpt, projectPoint, projectGeoRisk } from "./geo.js?v=83";
+import { initGeo, renderGeo, mountSitePicker, ensureGeoLibs, GEO_CITY, GEO_COUNTRY, siteAlert, siteOpt, projectPoint, projectGeoRisk } from "./geo.js?v=84";
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -33,7 +33,7 @@ const info = (html, cls = "") => `<span class="itip ${cls}" tabindex="0" role="n
 const LV = { red: 3, orange: 2, yellow: 1, none: 0 };
 const ROLE_CLS = { 컨설턴트: "consult", 본구매: "buy", "F/S": "fs" };
 const ROLE_ORDER = ["F/S", "컨설턴트", "본구매"];
-const COUNTRY = { TZ: "탄자니아", PK: "파키스탄", KE: "케냐", MN: "몽골", LA: "라오스", ID: "인도네시아", KR: "한국", VN: "베트남", KH: "캄보디아", BD: "방글라데시", PH: "필리핀", UZ: "우즈베키스탄", ET: "에티오피아", GH: "가나", MM: "미얀마", LK: "스리랑카", NP: "네팔", RW: "르완다", UG: "우간다", TN: "튀니지", EG: "이집트", BO: "볼리비아", PY: "파라과이", CO: "콜롬비아", PE: "페루", EC: "에콰도르", GT: "과테말라", SN: "세네갈", MZ: "모잠비크", CM: "카메룬", NG: "나이지리아", TR: "튀르키예", UA: "우크라이나", GE: "조지아", AZ: "아제르바이잔", KZ: "카자흐스탄", KG: "키르기스스탄", TJ: "타지키스탄", TL: "동티모르", HN: "온두라스", NI: "니카라과", SV: "엘살바도르", CR: "코스타리카", PA: "파나마", DO: "도미니카공화국", BR: "브라질", JO: "요르단", ML: "말리", MG: "마다가스카르", AO: "앙골라", CI: "코트디부아르", IN: "인도", MA: "모로코", ZM: "잠비아", ZW: "짐바브웨", MW: "말라위", BF: "부르키나파소", BJ: "베냉", TG: "토고", CD: "콩고민주공화국", CG: "콩고", SD: "수단", SS: "남수단", NE: "니제르", TD: "차드", GN: "기니", SL: "시에라리온", LR: "라이베리아", MR: "모리타니", GM: "감비아", BI: "부룬디", GA: "가봉", GQ: "적도기니", ZA: "남아프리카공화국", BW: "보츠와나", NA: "나미비아", DJ: "지부티", SO: "소말리아", DZ: "알제리", IQ: "이라크", YE: "예멘", LB: "레바논", PS: "팔레스타인", AF: "아프가니스탄", BT: "부탄", MV: "몰디브", TH: "태국", PG: "파푸아뉴기니", FJ: "피지", SB: "솔로몬제도", AM: "아르메니아", TM: "투르크메니스탄", MD: "몰도바", RS: "세르비아", BA: "보스니아헤르체고비나", AL: "알바니아", HT: "아이티", JM: "자메이카", CU: "쿠바", GY: "가이아나", AR: "아르헨티나", MX: "멕시코" };
+const COUNTRY = { TZ: "탄자니아", PK: "파키스탄", KE: "케냐", MN: "몽골", LA: "라오스", ID: "인도네시아", KR: "한국", VN: "베트남", KH: "캄보디아", BD: "방글라데시", PH: "필리핀", UZ: "우즈베키스탄", ET: "에티오피아", GH: "가나", MM: "미얀마", LK: "스리랑카", NP: "네팔", RW: "르완다", UG: "우간다", TN: "튀니지", EG: "이집트", BO: "볼리비아", PY: "파라과이", CO: "콜롬비아", PE: "페루", EC: "에콰도르", GT: "과테말라", SN: "세네갈", MZ: "모잠비크", CM: "카메룬", NG: "나이지리아", TR: "튀르키예", UA: "우크라이나", GE: "조지아", AZ: "아제르바이잔", KZ: "카자흐스탄", KG: "키르기스스탄", TJ: "타지키스탄", TL: "동티모르", HN: "온두라스", NI: "니카라과", SV: "엘살바도르", CR: "코스타리카", PA: "파나마", DO: "도미니카공화국", BR: "브라질", JO: "요르단", ML: "말리", MG: "마다가스카르", AO: "앙골라", CI: "코트디부아르", IN: "인도", MA: "모로코", ZM: "잠비아", ZW: "짐바브웨", MW: "말라위", BF: "부르키나파소", BJ: "베냉", TG: "토고", CD: "콩고민주공화국", CG: "콩고", SD: "수단", SS: "남수단", NE: "니제르", TD: "차드", GN: "기니", SL: "시에라리온", LR: "라이베리아", MR: "모리타니", GM: "감비아", BI: "부룬디", GA: "가봉", GQ: "적도기니", ZA: "남아프리카공화국", BW: "보츠와나", NA: "나미비아", DJ: "지부티", SO: "소말리아", DZ: "알제리", IQ: "이라크", YE: "예멘", LB: "레바논", PS: "팔레스타인", AF: "아프가니스탄", BT: "부탄", MV: "몰디브", TH: "태국", PG: "파푸아뉴기니", FJ: "피지", SB: "솔로몬제도", AM: "아르메니아", TM: "투르크메니스탄", MD: "몰도바", RS: "세르비아", BA: "보스니아헤르체고비나", AL: "알바니아", HT: "아이티", JM: "자메이카", CU: "쿠바", GY: "가이아나", AR: "아르헨티나", MX: "멕시코", CN: "중국", US: "미국", RU: "러시아", JP: "일본", DE: "독일", IR: "이란", FR: "프랑스", GB: "영국", IT: "이탈리아", ES: "스페인", PL: "폴란드", CA: "캐나다", SA: "사우디아라비아", MY: "말레이시아", VE: "베네수엘라", KP: "북한", AU: "호주", TW: "대만", RO: "루마니아", CL: "칠레", NL: "네덜란드", SY: "시리아", BE: "벨기에", GR: "그리스", CZ: "체코", PT: "포르투갈", SE: "스웨덴", HU: "헝가리", AE: "아랍에미리트", BY: "벨라루스", IL: "이스라엘", AT: "오스트리아", CH: "스위스", HK: "홍콩", BG: "불가리아", LY: "리비아", ER: "에리트레아", DK: "덴마크", SG: "싱가포르", FI: "핀란드", SK: "슬로바키아", NO: "노르웨이", NZ: "뉴질랜드", IE: "아일랜드", OM: "오만", CF: "중앙아프리카공화국", KW: "쿠웨이트", HR: "크로아티아", UY: "우루과이", LT: "리투아니아", QA: "카타르", LS: "레소토", MK: "북마케도니아", SI: "슬로베니아", LV: "라트비아", GW: "기니비사우", XK: "코소보", BH: "바레인", TT: "트리니다드토바고", EE: "에스토니아", MU: "모리셔스", CY: "키프로스", SZ: "에스와티니", KM: "코모로", ME: "몬테네그로", LU: "룩셈부르크", SR: "수리남", CV: "카보베르데", MT: "몰타", BN: "브루나이", BS: "바하마", BZ: "벨리즈", IS: "아이슬란드", VU: "바누아투", BB: "바베이도스", ST: "상투메프린시페", WS: "사모아", LC: "세인트루시아", KI: "키리바시", FM: "미크로네시아", GD: "그레나다", VC: "세인트빈센트그레나딘", TO: "통가", SC: "세이셸", AG: "앤티가바부다", DM: "도미니카연방", MH: "마셜제도", KN: "세인트키츠네비스", PW: "팔라우", NR: "나우루", TV: "투발루" };
 const COUNTRY_BY_NAME = { ...Object.fromEntries(Object.entries(COUNTRY).map(([k, v]) => [v, k])), 카라치: "PK", 이슬라마바드: "PK", 나이로비: "KE", 다르에스살람: "TZ", 울란바토르: "MN", 비엔티안: "LA", 자카르타: "ID", 하노이: "VN", 프놈펜: "KH", 다카: "BD", 마닐라: "PH", 타슈켄트: "UZ" };
 const byRole = (es) => [...es].sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role));
 const badge = (lv) => `<span class="badge ${lv || "none"}">${LEVEL[lv || "none"]}</span>`;
@@ -2103,13 +2103,13 @@ function openProjectEdit(pid) {
   const ccAt = (ll, km) => {
     if (!cityDb) return null;
     const r = Math.PI / 180; let bd = km, cc = null;
-    for (const k of Object.keys(cityDb)) { if (k === "_src") continue; for (const c of cityDb[k]) { if (Math.abs(c[1] - ll[0]) > 1) continue; const x = Math.sin((c[1] - ll[0]) * r / 2) ** 2 + Math.cos(ll[0] * r) * Math.cos(c[1] * r) * Math.sin((c[2] - ll[1]) * r / 2) ** 2, d = 12742 * Math.asin(Math.sqrt(x)); if (d < bd) { bd = d; cc = k; } } }
+    for (const k of Object.keys(cityDb)) { if (k === "_src") continue; for (const c of cityDb[k]) { if (Math.abs(c[1] - ll[0]) > km / 100) continue; const x = Math.sin((c[1] - ll[0]) * r / 2) ** 2 + Math.cos(ll[0] * r) * Math.cos(c[1] * r) * Math.sin((c[2] - ll[1]) * r / 2) ** 2, d = 12742 * Math.asin(Math.sqrt(x)); if (d < bd) { bd = d; cc = k; } } }
     return cc;
   };
   const autoCountry = async (cc) => {
     const free = () => !f0.country.value || f0.country.value === autoCC; // 비어 있거나 자동으로 채운 것일 때만 바꿈 (직접 고른 수원국은 그대로)
     if (!free()) return;
-    if (!cc && site.lat != null) { await loadCityDb(); if (site.lat != null) cc = ccAt([site.lat, site.lng], 100); }
+    if (!cc && site.lat != null) { await loadCityDb(); if (site.lat != null) cc = ccAt([site.lat, site.lng], 100) || ccAt([site.lat, site.lng], 400); } // 도시가 드문 곳은 넓혀서 찾음
     if (!cc || !COUNTRY[cc] || !free() || !f0.isConnected || f0.country.value === cc) return;
     f0.country.value = autoCC = cc; picker.country(cc, false); zoneSel = ""; showZone(); showSite();
   };
@@ -2553,7 +2553,7 @@ function openCompanyForm(cid = null) {
 $("#btnAddCompany").onclick = () => openCompanyForm(null);
 // 넓은 도시 목록 (GeoNames, tools/build_cities.py 로 만듦): 사업 등록 창에서 도시를 처음 찾을 때 한 번만 받음
 let cityDb = null, cityDbP = null;
-const loadCityDb = () => cityDbP || (cityDbP = fetch("assets/cities.json?v=3").then((r) => r.ok ? r.json() : null).then((d) => { cityDb = d; }).catch(() => { cityDbP = null; }));
+const loadCityDb = () => cityDbP || (cityDbP = fetch("assets/cities.json?v=4").then((r) => r.ok ? r.json() : null).then((d) => { cityDb = d; }).catch(() => { cityDbP = null; }));
 // 사업 고르기 칸: 수원국별로 묶고(가나다순) 그 안에서 사업명 가나다순. 내가 고칠 수 있는 진행 중 사업만
 function projOptions(pred = (p) => canEditProject(p) && live(p)) {
   const by = {};
