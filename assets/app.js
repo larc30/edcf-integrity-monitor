@@ -1426,7 +1426,7 @@ function errorModal(title, detail, tips) {
     <ul class="small">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>
     <p class="muted small">계속 안 되면 이 창을 캡처해서 보내주세요.</p>`);
 }
-// 실행 요청: Firestore 에 요청을 남기면 함수(kickQueue)가 바로 GitHub Actions 를 깨움 (예비: 5분마다 확인). 회사망에서도 동작
+// 실행 요청: Firestore 에 요청을 남기면 함수(kickQueue)가 바로 GitHub Actions 를 깨움 (예비: GitHub 10분 예약). 회사망에서도 동작
 async function runWorkflow(inputs, label) {
   if (state.job && !state.job.done) return toast("이미 진행 중인 작업이 있습니다. 끝난 뒤 다시 눌러주세요");
   return queueRequest({ task: "scan", companies: "", test_to: "", ...inputs }, label);
@@ -1552,7 +1552,7 @@ function startJob(j) {
   state.job = { ...j, status: "queued" };
   try { localStorage.setItem(JOB_KEY, JSON.stringify(j)); } catch {}
   toast(j.relayed ? `${j.label}을(를) 시작했습니다. 1~2분 안에 실행되고, 끝나면 자동으로 반영됩니다`
-    : `${j.label}을(를) 요청했습니다. 보통 1~2분 안에 시작되고 (늦어도 5분), 끝나면 자동으로 반영됩니다`, 5000);
+    : `${j.label}을(를) 요청했습니다. 보통 1~2분 안에 시작되고, 끝나면 자동으로 반영됩니다`, 5000);
   renderJob(); trackJob();
 }
 async function trackJob() {
@@ -1618,7 +1618,7 @@ function renderJob0() {
   const what = running
     ? (j.stopping ? "중지 요청됨" : p && p.total ? `스캔 중 ${p.done}/${p.total}` : "스캔 준비 중")
     : wait > 15 * 60e3 ? `대기 ${fmt(wait)}: 지연 중 (<a href="${ACTIONS_URL}" target="_blank" rel="noopener">GitHub에서 실행 ↗</a>)`
-    : `시작 대기 · 보통 1~2분, 늦어도 5분 (${fmt(wait)})`;
+    : `시작 대기 · 보통 1~2분 (${fmt(wait)})`;
   const pct = running && p && p.total ? Math.round((p.done / p.total) * 100) : null;
   el.innerHTML = `<span class="jline"><span class="spinner"></span>${what}</span>${pct != null ? `<span class="jbar"><i style="width:${pct}%"></i></span>` : ""}`;
 }
@@ -3075,7 +3075,7 @@ function renderConnections() {
   const s = state.status, c = s.connections || {}, known = !!s.connections;
   const lists = s.sanction_lists ? Object.entries(s.sanction_lists) : [];
   const listOk = lists.length && lists.every(([, v]) => !/오류/.test(String(v)));
-  const scanH = hoursSince(s.last_scan_at), tickH = hoursSince(s.last_tick_at); // tick 은 평일 08~19시만 돌아서 주말엔 길어짐
+  const scanH = hoursSince(s.last_scan_at);
   const B = (v) => !known ? "unknown" : v ? "ok" : "off";
   const at = (x) => x ? String(x).slice(5, 16) : "";
   const scanAt = at(s.last_scan_at), geoAt = at(state.geo?.updated_at);
@@ -3085,7 +3085,6 @@ function renderConnections() {
       ["Firebase", "데이터 저장 · 로그인", "화면이 지금 읽고 있음", "ok", "지금"],
       ["Firebase 함수", "[지금 스캔] 즉시 실행 (kickQueue)", "요청이 생기면 바로 검사 시작", "ok", ""],
       ["GitHub Actions", "검사 프로그램 실행", s.last_daily_at ? `매일 아침 검사 ${at(s.last_daily_at)}` : "아침 검사 기록 없음", scanH == null ? "unknown" : scanH < 26 ? "ok" : "warn", scanAt],
-      ["Apps Script", "예비 실행 (5분마다 요청 확인)", s.last_tick_at ? "평일 08~19시 동작" : "동작 기록 없음", s.last_tick_at ? (tickH < 80 ? "ok" : "warn") : "unknown", at(s.last_tick_at)],
     ]],
     ["업체 검사", [
       ["Google 뉴스", "기사 검색", "키 필요 없음", B(c.google_news ?? true), scanAt],
@@ -3189,7 +3188,7 @@ $("#btnUsageFix").onclick = async () => {
     toast("실제 금액에 맞췄습니다"); renderUsage(true);
   } catch (e) { toast("저장하지 못했습니다: " + (e.code || e.message)); }
 };
-// [연결 확인]: 요청을 남기면 1~2분 안에 (Firebase 함수, 예비 5분) GitHub Actions 가 각 API를 실제로 불러 보고 결과를 저장
+// [연결 확인]: 요청을 남기면 1~2분 안에 (Firebase 함수, 예비 GitHub 10분 예약) GitHub Actions 가 각 API를 실제로 불러 보고 결과를 저장
 $("#btnConnCheck").onclick = async () => {
   const b = $("#btnConnCheck");
   if (state.connReq) return toast("이미 연결 확인을 요청했습니다. 잠시만 기다려 주세요");
