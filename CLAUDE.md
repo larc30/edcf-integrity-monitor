@@ -98,7 +98,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - 뉴스: 사업이 있는 나라마다 Google·네이버 '나라 이름 + 사건 단어', 최근 14일, 제목에 나라 이름이 있는 것만(더 긴 나라 이름의 일부로만 나오면 뺌: 인도 ↔ 인도네시아) → AI 가 사업에 영향 줄 사건만 남기고 종류(지금 벌어지는 일 기준)·요약·지명(place)·같은 사건(same)을 줌 → 2차 판정. 칼럼·해설·전망은 제외.
 - 사건의 자리: 제목 속 도시 → AI 지명을 cities.json 에서 찾음 → 못 찾으면 나라 단위(지도에 안 찍고 거리 규칙에서 빠짐).
 - 담당자 판단: meta/geo_reviews.r{이벤트 id}. ✕ 는 목록·지도·등급에서 바로 빠지고 최근 사례가 AI 예시로 감.
-- 수원국 101개국: app.js COUNTRY ↔ geo.js GEO_COUNTRY·ISO_NUM·GEO_CITY ↔ geo.py COUNTRY·CITY. 나라를 더하면 `tools/build_cities.py` 로 assets/cities.json 을 다시 만듦(GeoNames, 인구 1천 이상).
+- 나라 192개: 수원국 101개국 + 그 밖 91개국(2026-11-30 사용자: 수원국이 아니어도 나라와 주요 도시는 고를 수 있게 · geo.js 의 '// 수원국이 아닌 나라' 줄 아래). app.js COUNTRY ↔ geo.js GEO_COUNTRY·ISO_NUM ↔ geo.py COUNTRY 세 곳을 같게(GEO_CITY·geo.py CITY 의 한글 도시는 수원국 것만: 사업명 글자와 맞춰 보는 데 쓰여 짧은 이름을 함부로 넣지 않음). 나라를 더하면 `tools/build_cities.py` 로 assets/cities.json 을 다시 만듦(GeoNames · 수원국은 인구 1천 이상, 그 밖 나라는 5만 이상 + 작은 나라도 큰 도시 세 곳 · 192개국 68,195곳 2.2MB, 도시 칸을 처음 누를 때만 받음) + app.js 의 `cities.json?v=` 올림. 핀으로 수원국을 채울 때는 100km 안 도시의 나라, 없으면 400km 까지 넓혀 찾음(ccAt).
 
 ## DART
 - 이름 목록: 화면이 Firestore dart_master(아침 실행이 매일 갱신)를 읽고, 못 읽으면 저장소 파일 data/corp_master.json(weeklyDart 가 주 1회 갱신), 그것도 안 되면 함수.
