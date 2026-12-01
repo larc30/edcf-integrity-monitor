@@ -6,7 +6,7 @@ import {
   query, where, orderBy, limit, writeBatch, increment,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, ALLOWED_EMAILS, GITHUB_REPO, SUPER_ADMIN, SUPER_ADMINS, TEAMS, MANUAL } from "./firebase-config.js?v=34";
-import { initGeo, renderGeo, mountSitePicker, ensureGeoLibs, countryAt, GEO_CITY, GEO_COUNTRY, siteAlert, siteOpt, projectPoint, projectGeoRisk } from "./geo.js?v=87";
+import { initGeo, renderGeo, mountSitePicker, ensureGeoLibs, countryAt, GEO_CITY, GEO_COUNTRY, siteAlert, siteOpt, projectPoint, projectGeoRisk } from "./geo.js?v=88";
 
 const fbApp = initializeApp(firebaseConfig);
 const auth = getAuth(fbApp);
@@ -345,7 +345,7 @@ const relTime = (ms) => { const m = Math.round((Date.now() - ms) / 60e3); return
 const weekday = ["일", "월", "화", "수", "목", "금", "토"];
 
 // ---------- 기간 ----------
-const PERIODS = [["all", "전체"], ["1d", "24시간"], ["7d", "최근 7일"], ["30d", "최근 30일"], ["old", "30일 이전"]]; // 수원국 리스크(geo.js)와 같은 구분
+const PERIODS = [["all", "전체"], ["1d", "24시간"], ["7d", "최근 7일"], ["30d", "최근 30일"]]; // 수원국 리스크(geo.js)와 같은 구분 ('30일 이전'은 2026-12-01 뺌: 전체로 봄)
 const pubMs = (f) => { const d = f.published_at ? Date.parse(String(f.published_at).slice(0, 10) + "T00:00:00+09:00") : NaN; return Number.isFinite(d) ? d : (f.first_seen_ms || Date.now()); };
 // ---------- 같은 이슈 묶기 (monitor/grouping.py 와 같은 기준) ----------
 // 같은 기사·같은 사건이 여러 건으로 보이지 않게 한 줄로 묶음. 묶인 기사는 펼쳐서 보고, 처리 버튼은 묶음 전체에 적용
@@ -404,7 +404,6 @@ const groupIn = (g, p) => g.items.some((f) => inPeriod(f, p));
 function inPeriod(f, p) {
   const age = Date.now() - pubMs(f), official = f.source_type !== "news";
   if (p === "all") return true;
-  if (p === "old") return !official && age > 30 * DAY;
   if (p === "1d") return Date.now() - (f.first_seen_ms || pubMs(f)) <= DAY; // 24시간: 우리 화면에 처음 잡힌 때 기준 (공식 기록 포함)
   if (official) return true; // 공식 제재·수기 기록은 기간과 무관하게 항상 표시
   return age <= { "7d": 7 * DAY, "30d": 30 * DAY }[p];

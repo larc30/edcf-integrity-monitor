@@ -106,9 +106,9 @@ const RINGS = [100, 200, 300, 400, 500]; // 사업을 누르면 사업지 둘레
 const NEAR_KM = 600;
 ui.period = "7d";
 try { ui.period = localStorage.getItem("edcf_geo_period3") || "7d"; } catch {}
-const PERIODS = [["all", "전체"], ["1d", "24시간"], ["7d", "최근 7일"], ["30d", "최근 30일"], ["old", "30일 이전"]];
-const inP = (e, p) => { const age = Date.now() - e.ms; return p === "all" ? true : p === "old" ? age > 30 * DAY : age <= (p === "1d" ? 1 : p === "7d" ? 7 : 30) * DAY; };
-const P_LABEL = { all: "전체 기간", "1d": "24시간", "7d": "최근 7일", "30d": "최근 30일", old: "30일 이전" };
+const PERIODS = [["all", "전체"], ["1d", "24시간"], ["7d", "최근 7일"], ["30d", "최근 30일"]];
+const inP = (e, p) => { const age = Date.now() - e.ms; return p === "all" ? true : age <= (p === "1d" ? 1 : p === "7d" ? 7 : 30) * DAY; };
+const P_LABEL = { all: "전체 기간", "1d": "24시간", "7d": "최근 7일", "30d": "최근 30일" };
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -409,7 +409,7 @@ export async function renderGeo(opt = {}) {
     const showZ = zr.length > 1 || alertZones(a).zones.some((z) => z.text && !z.rest);
     const basis = open && (showZ || (isSpecial(a) && a.special_text)) ? `<div class="gc-al">${showZ ? zr.map(([k, v]) => `<div><b>${k}</b><span>${esc(short(v, 90))}</span></div>`).join("") : ""}${isSpecial(a) && a.special_text ? `<div><b>특별</b><span>${esc(short(a.special_text, 90))}</span></div>` : ""}</div>` : "";
     return `<div class="gc ${risk[c].lv} ${mv ? "" : "calm"} ${open ? "open" : ""}">
-      <div class="gc-h" data-gc="${c}" role="button" tabindex="0"><b class="gc-n">${esc(cname(c))}</b>${chips}${newN[c] ? `<span class="gc-new">새 사건 ${newN[c]}</span>` : ""}${(chg[c] || []).map((x) => `<span class="gc-new" title="${ymd(x.at_ms)}">${esc(chgText(x))}</span>`).join("")}<span class="gc-cnt">사업 ${xs.length}</span><span class="badge ${risk[c].lv}">${LEVEL[risk[c].lv]}</span></div>
+      <div class="gc-h" data-gc="${c}" role="button" tabindex="0"><b class="gc-n">${esc(cname(c))}</b>${chips}${newN[c] ? `<span class="gc-new go" data-evgo="${c}">새 사건 ${newN[c]}</span>` : ""}${(chg[c] || []).map((x) => `<span class="gc-new" title="${ymd(x.at_ms)}">${esc(chgText(x))}</span>`).join("")}<span class="gc-cnt">사업 ${xs.length}</span><span class="badge ${risk[c].lv}">${LEVEL[risk[c].lv]}</span></div>
       ${show.length ? `<div class="gc-ps">${basis}${show.map((x) => pRow(x, same)).join("")}</div>` : ""}</div>`;
   };
   $("#geoProjects").classList.toggle("n3", pins.length >= 100);
@@ -422,6 +422,13 @@ export async function renderGeo(opt = {}) {
   $$("#geoProjects [data-co]").forEach((el) => el.onclick = (e) => { e.stopPropagation(); ctx.openCompany?.(el.dataset.co); });
   $$("#geoProjects [data-gc]").forEach((el) => { const go = () => { const c = el.dataset.gc; ui.openC = ui.openC === c ? null : c; const drop = focusC != null; if (drop) ui.focus = null; renderGeo({ listOnly: !drop }); setTimeout(() => (ui.openC === c ? goCountry(c) : goWorld()), drop ? 60 : 0); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
 
+  // 나라 줄의 '새 사건 N'을 누르면 그 나라를 고르고 아래 이벤트 목록으로 내려감 (최근 7일 · 종류 조건은 풂: 그 숫자와 같은 범위)
+  $$("#geoProjects [data-evgo]").forEach((el) => el.onclick = (e) => { e.stopPropagation(); const c = el.dataset.evgo, moveMap = ui.openC !== c || focusC != null;
+    ui.openC = c; ui.focus = null; ui.type = null; ui.period = "7d"; renderGeo({ listOnly: focusC == null });
+    if (moveMap) setTimeout(() => goCountry(c), focusC != null ? 60 : 0);
+    const card = $("#evFeed").closest(".card"), top = card.getBoundingClientRect().top + window.scrollY - ($(".topbar")?.offsetHeight || 0) - 12;
+    window.scrollTo({ top, behavior: document.documentElement.classList.contains("lite") ? "auto" : "smooth" }); });
+
   // 아래: 최근 이벤트 목록
   const selC = focusC != null ? focusC : ui.openC; // 나라를 펼쳤거나 사업을 골랐으면 아래 목록도 그 나라 것만 ("" = 수원국 없음 묶음은 거르지 않음)
   const listed = evs.filter((e) => inGroup(e, ui.type)).filter((e) => !ui.lv || risk[e.country]?.lv === ui.lv).filter((e) => !selC || e.country === selC);
@@ -430,6 +437,13 @@ export async function renderGeo(opt = {}) {
   $("#evSeg").innerHTML = PERIODS.map(([k, l]) => `<button data-p="${k}" class="${k === ui.period ? "active" : ""}">${l} <span class="n">${pCounts[k]}</span></button>`).join("");
   $$("#evSeg button").forEach((b) => b.onclick = () => { ui.period = b.dataset.p; try { localStorage.setItem("edcf_geo_period3", ui.period); } catch {} renderGeo(); });
   $("#evCount").textContent = shown.length;
+  // 목록을 거르고 있는 조건(고른 나라 · 이벤트 종류)을 제목 옆 칩으로: ✕ 를 누르면 그 조건을 풂
+  const X = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+  $("#evChips").innerHTML = (selC ? `<button type="button" class="ev-fc" data-fc="c">${esc(cname(selC))}${X}</button>` : "")
+    + (ui.type && GEO_GROUPS[ui.type] ? `<button type="button" class="ev-fc" data-fc="t">${esc(GEO_GROUPS[ui.type][0])}${X}</button>` : "");
+  $$("#evChips [data-fc]").forEach((bt) => bt.onclick = () => {
+    if (bt.dataset.fc === "t") { ui.type = null; return renderGeo(); }
+    ui.focus = null; ui.openC = null; if (map) map._fitFocus = false; renderGeo(); setTimeout(goWorld, 60); });
   const evCard = (e) => `<div class="ev-item t-${e.type}" data-eid="${esc(e.id)}">
       ${ibadge(e.type, "lg")}
       <div class="ev-body"><div class="ev-top"><span class="ev-type" style="color:${GEO_TYPES[e.type][1]}">${GEO_TYPES[e.type][0]}</span><span class="ev-ctry">${esc(cname(e.country))} · ${esc(cen(e.country))}</span>${e.mag ? `<span class="ev-mag ${e.mag >= 6 ? "big" : ""}">M${(+e.mag).toFixed(1)}</span>` : ""}<span class="ev-time" title="${ymd(e.ms)}">${rel(e.ms)}</span>${canRv ? `<span class="ev-acts">${e.rv

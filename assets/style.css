@@ -3274,3 +3274,12 @@ button.pl-nt:hover { text-decoration: none; }
 .pbox-head .pl-edit { flex: none; }
 .pbox-head .ctry { margin-left: auto; }
 .pbox-head .tag + .ctry { margin-left: 0; } .pbox-head .tag { margin-left: auto; }
+
+/* 수원국 이벤트 목록: 거르는 조건 칩(나라 · 종류, ✕ 로 풂) · 나라 줄의 '새 사건 N'은 누르면 아래 목록으로 */
+.ev-fcs { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ev-fcs:empty { display: none; }
+.ev-fc { display: inline-flex; align-items: center; gap: 6px; height: var(--h-s); padding: 0 8px 0 10px; border: 1px solid color-mix(in srgb, var(--accent-2) 45%, transparent); border-radius: var(--r-s); background: color-mix(in srgb, var(--accent-2) 14%, transparent); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ev-fc svg { width: 12px; height: 12px; flex: none; opacity: .7; }
+.ev-fc:hover { background: color-mix(in srgb, var(--accent-2) 24%, transparent); } .ev-fc:hover svg { opacity: 1; }
+.gc-new.go { cursor: pointer; } .gc-new.go:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+@media (max-width: 760px) { .d-issues .card-head h2 { flex-wrap: wrap; row-gap: 6px; } }
