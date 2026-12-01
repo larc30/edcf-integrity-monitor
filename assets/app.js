@@ -107,7 +107,7 @@ onAuthStateChanged(auth, async (user) => {
     $("#btnLogin").classList.toggle("hidden", denied); $("#btnLogout2").classList.toggle("hidden", !denied);
   };
   if (!user) return showLogin("등록된 계정으로 로그인하세요", false);
-  // 내 권한: 슈퍼관리자(고정) → users/{메일} → 예전 방식(관리자 목록·meta/access, 슈퍼관리자가 옮기기 전까지)
+  // 내 권한: 슈퍼관리자(고정) → users/{메일} (예전 방식 meta/access 는 2026-12-01 규칙에서 뺌)
   const email = String(user.email || "").toLowerCase();
   let meRole = null;
   try {
@@ -116,9 +116,6 @@ onAuthStateChanged(auth, async (user) => {
   } catch {}
   if (isSuperMail(email)) meRole = { role: "super", team: meRole?.team || "ict", fixed: true };
   if (!meRole && ALLOWED_EMAILS.includes(email)) meRole = { role: "member", team: "ict", legacy: true };
-  if (!meRole) {
-    try { const a = await getDoc(doc(db, "meta", "access")); if (a.exists() && (a.data().emails || []).includes(email)) meRole = { role: "member", team: null, legacy: true }; } catch {}
-  }
   const allowed = !!meRole;
   if (!allowed) return showLogin(`<b>${esc(user.email)}</b> 계정은 등록되지 않았습니다<br>팀 관리자에게 계정 등록을 요청하세요`, true);
   $("#loginView").classList.add("hidden"); $("#appView").classList.remove("hidden");
