@@ -27,13 +27,7 @@ TEXT, TEXT2, MUTED, LINE, SOFT, BG = "#0B1220", "#3D4A63", "#6B7690", "#E3E7EF",
 BG2 = "#F7F8FC"  # 메일 안쪽 바탕 (카드가 떠 보이게)
 ACCENT, LINK = "#5B5BF0", "#5B5BF0"
 E = html.escape
-ROLE_ORDER = {"F/S": 0, "컨설턴트": 1, "본구매": 2}  # 사업 진행 순서
 
-
-
-def _sum(f: dict) -> str:
-    """요약 글 (예전 기록 앞에 붙어 저장된 안내문 '※ … 확인.'은 뗌: app.js sumText 와 같게)"""
-    return re.sub(r"^※[^.]*확인\.\s*", "", f.get("summary") or f.get("title") or "")
 
 def norm_role(r) -> str:
     """역할 이름 통일 (app.js normRole 과 같게): '본공사'·'시공' → 본구매, '감리' → 컨설턴트"""
@@ -80,16 +74,6 @@ def load_overview() -> tuple[list[dict], list[dict], dict]:
     return companies, finds, engs
 
 
-BADGE = {"red": ("#D92D20", "#FFFFFF"), "orange": ("#F57C00", "#2B1400"), "yellow": ("#E2E8F0", "#475569"), "none": ("#E2F4F2", "#0D9488")}  # (배경, 글자) — 대시보드와 같은 꽉 찬 배지
-
-
-def _badge(level: str) -> str:
-    bg, fg = BADGE.get(level or "none", BADGE["none"])
-    label = COLORS.get(level or "none", COLORS["none"])[2]
-    return (f'<span style="display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;line-height:18px;'
-            f'font-weight:700;color:{fg};background:{bg};white-space:nowrap;">{label}</span>')
-
-
 def _meta(*names: str) -> dict:
     """meta 문서 몇 개 (없거나 읽기 실패면 빈 값: 메일이 이것 때문에 멈추지 않게)"""
     try:
@@ -100,26 +84,20 @@ def _meta(*names: str) -> dict:
         return {n: {} for n in names}
 
 
-def _src(f: dict) -> str:
-    """출처 한 줄: 공식 명단은 명단 이름, 뉴스는 매체명"""
-    name = re.sub(r"\s*\([^)]*(Google|Naver|네이버|키워드|뉴스)[^)]*\)\s*$", "", str(f.get("source_name") or "")).strip()
-    return name or ("공식 명단" if f.get("source_type") != "news" else "뉴스")
-
-
 LOGO_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "mail-logo.png")
 LOGO_URL = lambda: str(config.DASHBOARD_URL or "").rstrip("/") + "/assets/mail-logo.png"
 
-GEO_KO = {"quake": "지진", "storm": "태풍", "flood": "홍수", "volcano": "화산", "fire": "산불", "disease": "감염병", "war": "분쟁", "terror": "테러", "unrest": "시위"}
 
 
 def build() -> tuple[str, str, list[str]]:
     """returns (subject, html, finding_ids_included)
-    일일 메일 (v5, 2026-11-26): PDF 보고서와 같은 틀. 남색 머리(제목 · 날짜 · 스캔 시각 · 업체 등급 세 칸, 전날 대비)
-    → 오늘 새 이슈(공식 명단 / 뉴스, 등급 색을 옅게 깐 카드) → 수원국 새 공식 경보(GDACS·WHO·USGS) → 대시보드 버튼.
-    참고 이력·30일 지난 기사는 넣지 않음. 메일 프로그램 호환을 위해 표 + 줄 안 스타일만 씀."""
+    일일 메일 (v6, 2026-12-01): 건수만. 남색 머리(제목 · 날짜 · 스캔 시각 · 업체 등급 세 칸, 전날 대비)
+    → 오늘 새 이슈 건수(공식 명단 / 뉴스 / 수원국 새 공식 경보) → 대시보드 버튼.
+    업체 이름·기사 요약·참여 사업은 싣지 않음(메일함에 남지 않게 · 내용은 대시보드에서). 새 이슈가 없는 날에도 보냄.
+    참고 이력·30일 지난 기사는 세지 않음. 메일 프로그램 호환을 위해 표 + 줄 안 스타일만 씀."""
     now = store.now_kst()
     today = now.strftime("%Y-%m-%d")
-    overview, finds, engs = load_overview()
+    overview, finds, _ = load_overview()
     save_history(overview)  # 스캔 뒤 미리보기를 만들 때마다 오늘 숫자를 갱신
     new = [f for f in finds if not f.get("reported_at") and not f.get("auto_same") and f.get("level") in ("red", "orange", "yellow")]
     groups = grouping.group(new)  # 같은 기사·같은 사건은 한 묶음 (대표 1건), 묶음 안 기록은 모두 '보고됨' 처리
@@ -176,80 +154,35 @@ def build() -> tuple[str, str, list[str]]:
     since = int((now - datetime.timedelta(hours=24)).timestamp() * 1000)
     geo_new = [e for e in (meta["geo"].get("events") or []) if (e.get("at_ms") or 0) >= since and str(e.get("source") or "").split(" ")[0] in ("GDACS", "WHO", "USGS")]
 
-    MAX = 15
-    ROLE_C = {"F/S": ("#0E7490", "#E0F4F8"), "컨설턴트": ("#1D4ED8", "#E6EEFE"), "본구매": ("#A21CAF", "#F8E8FB")}
-    tag = lambda t, fg=TEXT2, bg=SOFT: (f'<span style="display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;line-height:17px;'
-                                         f'font-weight:700;color:{fg};background:{bg};white-space:nowrap;">{E(t)}</span>')
-    TINT = {"red": ("#FFF4F3", "#F8D6D2"), "orange": ("#FFF8EE", "#F6E0C0")}  # (면, 테두리): PDF 보고서의 경고·주의 줄과 같은 옅은 면
-
-    def eng_tags(g):
-        out = []
-        for i in list(dict.fromkeys(f["company_id"] for f in g))[:2]:
-            for e in sorted(engs.get(i, []), key=lambda e: ROLE_ORDER.get(e.get("role"), 9))[:2]:
-                fg, bg = ROLE_C.get(e.get("role"), (TEXT2, SOFT))
-                out.append(f'{tag(e.get("role") or "-", fg, bg)} <span style="color:{TEXT2};">{E(e.get("project_name") or "-")}'
-                           + (f' · {e["rank"]}순위' if e.get("rank") else "") + "</span>")
-        return "<br>".join(out)
-
-    def item(g):
-        f = g[0]
-        bg, bd = TINT.get(f["level"], (BG2, LINE))
-        more = f" · 같은 사건 {len(g) - 1}건 더" if len(g) > 1 else ""
-        link = f' · <a href="{E(f["url"])}" style="color:{LINK};text-decoration:none;font-weight:700;">원문</a>' if f.get("url") else ""
-        cat = tag(f["category"], TEXT2, "#FFFFFF") if f.get("category") and f["category"] != "기타" else ""
-        et = eng_tags(g)
-        return (f'<tr><td style="padding-top:8px;"><table width="100%" cellpadding="0" cellspacing="0" style="background:{bg};border:1px solid {bd};border-radius:12px;">'
-                f'<tr><td style="padding:13px 16px 12px;">'
-                f'<div style="font-size:16px;font-weight:800;color:{TEXT};line-height:1.45;">{_badge(f["level"])}&nbsp; {E(" · ".join(grouping.companies_of(g)))} {cat}</div>'
-                f'<div style="margin-top:5px;font-size:14px;line-height:1.6;color:{TEXT};">{E(_sum(f)[:180])}</div>'
-                + (f'<div style="margin-top:7px;font-size:12.5px;line-height:1.75;">{et}</div>' if et else "")
-                + f'<div style="margin-top:6px;font-size:12px;color:{MUTED};">{E(_src(f))} · {E(f.get("published_at") or "날짜 미상")}{more}{link}</div>'
-                '</td></tr></table></td></tr>')
-
     def band(title, cnt):
         return (f'<table width="100%" cellpadding="0" cellspacing="0" style="background:#E9ECFB;border-radius:10px;"><tr>'
                 f'<td style="padding:9px 14px;font-size:16px;font-weight:800;color:#1E1B4B;">{title}</td>'
                 f'<td align="right" style="padding:9px 14px;font-size:13px;font-weight:600;color:#4B5578;white-space:nowrap;">{cnt}</td></tr></table>')
 
-    def section(title, cnt, gs):
-        if not gs:
-            return ""
-        return (f'<tr><td style="padding:22px 24px 0;">{band(title, cnt)}'
-                f'<table width="100%" cellpadding="0" cellspacing="0">{"".join(item(g) for g in gs)}</table></td></tr>')
-
-    shown_off = official[:MAX]
-    shown_news = news_g[:max(0, MAX - len(shown_off))]
-    rest = len(sendable) - len(shown_off) - len(shown_news)
     dash_url = E(config.DASHBOARD_URL)
     logo_url = E(LOGO_URL())  # 대시보드와 같은 로고 그림. 보낼 때는 메일 안에 같이 넣음(send: 바깥 그림을 막는 메일 프로그램에서도 보이게)
-    issues = (section("공식 제재 명단", f"{len(official)}건", shown_off) + section("뉴스 · 검토 신호", f"{len(news_g)}건", shown_news)) if sendable else (
-        f'<tr><td style="padding:22px 24px 0;"><div style="background:{BG2};border-radius:12px;padding:18px;text-align:center;font-size:14px;font-weight:600;color:{TEXT2};">'
-        f'오늘 새로 나온 경고·주의 이슈가 없습니다</div></td></tr>')
-    skipped = [t for t in (f"경고·주의 {rest}건" if rest > 0 else "", f"7일 안에 알린 업체 {repeat}건" if repeat else "") if t]
-    geo_html = ""
-    if geo_new:
-        items = "".join(
-            f'<tr><td style="padding:10px 4px;border-bottom:1px solid {LINE};font-size:14px;line-height:1.55;color:{TEXT};">'
-            f'{tag(GEO_KO.get(e.get("type"), e.get("type") or ""), "#0E7490", "#E0F4F8")} {E(str(e.get("title") or "")[:100])} '
-            f'<span style="font-size:12px;color:{MUTED};">{E(str(e.get("source") or "").split(" ")[0])}</span></td></tr>' for e in geo_new[:5])
-        geo_html = (f'<tr><td style="padding:22px 24px 0;">{band("수원국 새 공식 경보", "지난 24시간")}'
-                    f'<table width="100%" cellpadding="0" cellspacing="0">{items}</table></td></tr>')
+    cnt = lambda gs: " · ".join(t for t in (f"경고 {sum(1 for g in gs if g[0]['level'] == 'red')}" if any(g[0]["level"] == "red" for g in gs) else "",
+                                            f"주의 {sum(1 for g in gs if g[0]['level'] != 'red')}" if any(g[0]["level"] != "red" for g in gs) else "") if t)
+    # 본문에는 건수만 (2026-12-01): 업체 이름·기사 요약·참여 사업은 메일에 싣지 않고 대시보드에서만 봄
+    rows = [(t, c) for t, c in (("공식 제재 명단", cnt(official)), ("뉴스 · 검토 신호", cnt(news_g)),
+                                ("수원국 새 공식 경보", f"{len(geo_new)}건" if geo_new else "")) if c]
+    issues = "".join(f'<tr><td style="padding:{22 if i == 0 else 8}px 24px 0;">{band(t, c)}</td></tr>' for i, (t, c) in enumerate(rows))
+    if not sendable:
+        issues = (f'<tr><td style="padding:22px 24px 0;"><div style="background:{BG2};border-radius:12px;padding:18px;text-align:center;font-size:14px;font-weight:600;color:{TEXT2};">'
+                  f'오늘 새로 나온 경고·주의 이슈가 없습니다</div></td></tr>') + issues.replace("padding:22px 24px 0;", "padding:8px 24px 0;")
+    skipped = [f"7일 안에 알린 업체 {repeat}건"] if repeat else []
     weekday = "월화수목금토일"[now.weekday()]
     scan_at = str(meta["status"].get("last_scan_at") or "")[:16]
     scan_txt = (scan_at[11:] if scan_at.startswith(today) else scan_at[5:]) + " 기준 · " if len(scan_at) >= 16 else ""
     summary = (f"새 이슈 경고 {new_red} · 주의 {new_org}건 · 모니터링 업체 {len(overview)} 가운데 경고 {n_red} · 주의 {n_org}"
                if sendable else f"새 경고·주의 이슈 없음 · 모니터링 업체 {len(overview)} 가운데 경고 {n_red} · 주의 {n_org}")
 
-    def who(lv):  # 대시보드 등급 칸과 같은 표기: '한 곳 외 N'
-        l = [c["name"] for c in overview if c["risk"] == lv]
-        return (E(l[0]) + (f" 외 {len(l) - 1}" if len(l) > 1 else "")) if l else ""
-
     # 남색 머리 안의 등급 세 칸 (글자·면·테두리): 등급 색을 남색 위에 옅게 깐 면. 메일은 색 섞기(color-mix)를 못 써서 미리 섞은 값
     HERO = {"red": ("#FF6B6F", "#39243D", "#7D3748"), "orange": ("#FFA630", "#392F32", "#7D562A"), "none": ("#2DD4BF", "#17384C", "#1F6E74")}
 
     def tile(lv, n):
         c, bg, bd = HERO[lv]
-        sub = " · ".join(x for x in (who(lv) if lv != "none" else "", delta(lv, n)) if x)  # 이름 '한 곳 외 N' · 전일 대비
+        sub = delta(lv, n)  # 전일 대비 (업체 이름은 싣지 않음)
         # 등급 이름(왼쪽) · 숫자(오른쪽) 한 줄 + 아래 흐린 한 줄: 칸 높이를 낮게
         return (f'<td width="32%" bgcolor="{bg}" style="background:{bg};border:1px solid {bd};border-radius:12px;padding:9px 14px 10px;vertical-align:top;">'
                 f'<table width="100%" cellpadding="0" cellspacing="0"><tr>'
@@ -272,7 +205,7 @@ def build() -> tuple[str, str, list[str]]:
     <td align="right" style="padding:6px 0 2px 10px;vertical-align:bottom;font-size:12px;line-height:1.6;color:#A9B6CC;">{scan_txt}업체 {len(overview)}</td></tr></table>
   <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;"><tr>{tiles}</tr></table>
 </td></tr>
-{issues}{geo_html}
+{issues}
 <tr><td style="padding:22px 24px 26px;">
   <a href="{dash_url}" style="display:inline-block;padding:10px 18px;border-radius:10px;background:{ACCENT};color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;">대시보드에서 확인·처리</a>
   {f'<span style="margin-left:10px;font-size:12px;color:{MUTED};">메일에서 생략: {" · ".join(skipped)}</span>' if skipped else ""}
@@ -280,13 +213,8 @@ def build() -> tuple[str, str, list[str]]:
 </table></td></tr></table></body></html>"""
     body = re.sub(r">\s*\n\s*<", "><", body)  # 줄바꿈만 지움 (메일 크기 줄이기). 태그 사이 띄어쓰기는 남김
     # 텍스트 본문 (HTML 을 못 보는 메일·스팸 필터용): 같은 사실을 줄글로
-    def tline(g):
-        f = g[0]
-        return (f"- [{COLORS[f['level']][2]}] {' · '.join(grouping.companies_of(g))}: {_sum(f)[:140]}"
-                f" (출처 {_src(f)}, {f.get('published_at') or '날짜 미상'})" + (f" {f['url']}" if f.get("url") else ""))
     text = "\n".join([f"EDCF RADAR 일일 보고 {today} ({weekday})", summary, ""]
-                     + ([f"공식 제재 명단 {len(official)}건"] + [tline(g) for g in shown_off] + [""] if shown_off else [])
-                     + ([f"뉴스 {len(news_g)}건 (검토 신호)"] + [tline(g) for g in shown_news] + [""] if shown_news else [])
+                     + [f"{t} {c}" for t, c in rows] + ([""] if rows else [])
                      + ([f"메일에서 생략: {' · '.join(skipped)}"] if skipped else [])
                      + [f"대시보드: {config.DASHBOARD_URL}", "이 메일은 EDCF RADAR 메일 수신자로 등록된 분께 자동으로 보냅니다."])
     build.last_text = text

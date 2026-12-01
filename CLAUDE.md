@@ -42,7 +42,7 @@
 
 ## 계정 · 권한
 - Google 로그인. 슈퍼관리자 4명 고정: `firebase-config.js SUPER_ADMINS` ↔ `firestore.rules superAdmins()` ↔ `functions/index.js SUPERS` 세 곳을 같게.
-- 그 밖은 `users/{메일}{role admin|member, team}`: 팀 관리자·팀원. 설정 > 계정·권한에서 관리(슈퍼: 모두 / 팀 관리자: 자기 팀 팀원만). 팀 = TEAMS{ict 정보통신팀, water 수자원에너지팀, transport 교통팀, health 보건팀}.
+- 그 밖은 `users/{메일}{role admin|member, team}`: 팀 관리자·팀원(예전 방식 meta/access 명단으로는 못 들어옴: 2026-12-01 규칙에서 뺌). 설정 > 계정·권한에서 관리(슈퍼: 모두 / 팀 관리자: 자기 팀 팀원만). 팀 = TEAMS{ict 정보통신팀, water 수자원에너지팀, transport 교통팀, health 보건팀}.
 - 사업은 한 팀에만(projects.team). '우리 팀' = p.team == 내 팀. 팀 관리자는 자기 팀 사업만 등록·수정·삭제·업체 연결, 업체 기본정보는 팀 관리자 누구나.
 - 이슈 ✓/✕ 는 자기 팀 사업에 참여한 업체만(팀원도 가능 · 규칙이 companies.teams 로 확인, app 의 syncCompanyTeams). 수원국 이벤트 ✓/✕ 는 관리자만. 메일·키워드·고급은 슈퍼만(.super-only).
 - 관리자 모드(상단 주황 버튼, 관리자만): 업체 관리 · 사업 관리 · 설정. 화면에서만 막은 것이고 실제 권한은 규칙.
@@ -55,7 +55,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - **참고**(yellow)는 등급이 아니라 지난 이력(회색 배지, 접힌 '참고 이력'). 등급 계산·메일·미확인 수에 안 들어감.
 - 기사로만 확인되는 기간 있는 처분: 종료일이 적혀 있고 오늘이 그 전일 때만 red. AI 가 `valid_until` 을 적고, 지나면 화면(app.js loadAll)·보고서(report.load_overview)가 orange 로 내려 보여 줌(끝난 지 1년 넘으면 yellow).
 - 등급은 진행 중 사업에 참여 중인 업체에만. 사업이 모두 완료됐거나 미연결이면 어디서나 회색 '미참여'(이슈 기록은 상세에서 보임). 대시보드·보고서·메일 범위도 같음(app.js dashCompanies ↔ report.load_overview).
-- 배지 색: 밝은 화면 경고 #D92D20/흰 · 주의 #F57C00/#2B1400 · 참고 #E2E8F0/#475569, 어두운 화면 #FF5A5F · #FF9F1C · #334155/#CBD5E1 (style.css .badge ↔ report.BADGE ↔ app.js BF).
+- 배지 색: 밝은 화면 경고 #D92D20/흰 · 주의 #F57C00/#2B1400 · 참고 #E2E8F0/#475569, 어두운 화면 #FF5A5F · #FF9F1C · #334155/#CBD5E1 (style.css .badge ↔ app.js BF).
 - 수원국(geo.js siteRisk · GEO_RULES): 사업지마다 정하고 나라 등급 = 그 나라 사업 중 가장 높은 것.
   - 경고 = 사업지 여행경보 3·4단계 · 전 지역 특별여행주의보 · 예상 진도 6+ 지진(7일) · 50km 안 테러·분쟁(14일) · GDACS 빨강 300km(7일)
   - 주의 = 사업지 2단계 · 일부 지역 특별여행주의보 · 예상 진도 5 지진(7일) · 200km 안 테러·분쟁(14일) · 100km 안 홍수·태풍·산불·화산(7일) · 50km 안 시위·감염병(7일) · GDACS 주황 300km(7일) · WHO 발표(같은 나라 30일)
@@ -86,6 +86,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 
 ## AI 판정 (monitor/analyzer.py)
 - 1차 Claude(config.CLAUDE_MODEL, 기본 Haiku) → 경고·주의로 본 기사만 REVIEW_MODEL(기본 Sonnet)이 더 엄격히 재판정('claude+review'). 키가 없거나 실패하면 RULE_KEYWORDS 규칙.
+- AI 에 보내는 업체 정보는 업체명·영문명·별칭·보조키워드·대표자·국가만(참여 사업명·역할·단계는 2026-12-01 뺌: 판정에 안 쓰였음).
 - 기준 요지: 다른 법인(모회사·계열사)의 처분은 참고 이하 · 확정된 처분은 시작 전이어도 경고 · 논란·소송 제기·대위변제는 참고 · 입찰·계약·청렴과 무관한 지배구조·공시 위반의 시정명령·과태료는 참고(담합·하도급·부당지원 과징금은 주의) · 칼럼·시황·특징주·기획 기사는 none.
 - 계속 배우기: 모든 업체의 ✓/✕ 사례(analyzer.SHARED)와 그것을 요약한 판정 지침(meta/ai_guide.auto, 주 1회 · 비어 있으면 다음 스캔에서 다시)을 판정마다 함께 줌. ✕ 의 이유·메모도 예시에 감. 자동 정리·일괄 정리는 사례에서 뺌.
 - 새 AI 호출을 넣을 때: max_tokens 4000 이상 + output_config effort(기본 모델이 '생각'에 토큰을 써서 한도가 작으면 글이 안 나옴).
@@ -137,8 +138,9 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - [연결 확인](monitor/conncheck.py): requests{task:'check'} → 각 API를 가볍게 실제 호출 → meta/status.conn_check.
 
 ## 메일 · 보고서
-- 메일(monitor/report.py, v5)과 PDF 보고서(app.js buildReport)는 같은 틀(남색 머리 · 등급 세 칸 · 옅은 남보라 띠 제목 · 옅은 등급 색 면, 로고), 내용은 다름: 메일 = 오늘 새로 나온 것, 보고서 = 지금 상태. 한쪽 모양을 바꾸면 다른 쪽도 같이 볼 것.
-- 메일 제목 '[EDCF RADAR] MM/DD 경고 N · 주의 N'. 같은 업체의 뉴스를 7일 안에 이미 보냈으면 생략(등급이 오르면 보냄). 자동 처리(auto_same)는 뺌. 전날 대비 숫자는 범위가 10% 넘게 달라진 날에는 안 붙임. 설정 > 메일 [미리보기 · 보내기].
+- 메일(monitor/report.py, v6)과 PDF 보고서(app.js buildReport)는 같은 틀(남색 머리 · 등급 세 칸 · 옅은 남보라 띠 제목, 로고), 내용은 다름: 메일 = 오늘 새로 나온 것의 건수만, 보고서 = 지금 상태. 한쪽 모양을 바꾸면 다른 쪽도 같이 볼 것.
+- 메일에는 업체 이름·기사 요약·참여 사업을 싣지 않음(2026-12-01 사용자 결정: 개인 메일함에 남지 않게, 내용은 대시보드에서만). 본문 = 등급 세 칸 숫자 + 새 이슈 건수(공식 제재 명단 / 뉴스 / 수원국 새 공식 경보) + 대시보드 버튼. 새 이슈가 없는 날에도 당분간 보냄(나중에 안 보내게 바꿀 수 있음).
+- 메일 제목 '[EDCF RADAR] MM/DD 경고 N · 주의 N'. 같은 업체의 뉴스를 7일 안에 이미 보냈으면 생략(등급이 오르면 보냄). 자동 처리(auto_same)는 안 셈. 전날 대비 숫자는 범위가 10% 넘게 달라진 날에는 안 붙임. 설정 > 메일 [미리보기 · 보내기].
 - PDF 보고서: ① 경고·주의 업체(업체마다 한 줄) ② 경고·주의 업체가 있는 사업(수원국 리스크 칸 포함). 기사 목록은 '자세한 목록 포함'에서만.
 - 업체별 HWPX 보고서(app.js companyHwpx, 양식 틀 assets/hwpx-company.json ← tools/build_hwpx.py): 재무현황·캡처 그림은 안 채움, 캡처 자리는 조회 결과를 글로. 한글에서 열리는지는 사용자 확인.
 - 사용 매뉴얼: manual/ 의 PDF·동영상(가상 데이터), 만드는 스크립트 tools/manual/. 화면이 크게 바뀌면 다시 만듦.
@@ -147,10 +149,9 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - TOPIC_QUERIES: monitor/scanner.py ↔ assets/app.js
 - 업종 6종: monitor/category.py ↔ app.js CATS·CAT_RULES ↔ functions fromKsic
 - 이슈 묶기: monitor/grouping.py ↔ app.js groupFindings
-- 역할 순서·이름: app.js ROLES·ROLE_ORDER·normRole ↔ report.ROLE_ORDER·norm_role
+- 역할 이름: app.js normRole ↔ report.norm_role
 - 업체명 정규화: monitor/textutil.norm ↔ functions norm
 - 수원국 나라·도시·이벤트 종류: monitor/geo.py COUNTRY·CITY·EVENT_WORDS ↔ assets/geo.js GEO_COUNTRY·GEO_CITY·GEO_TYPES ↔ app.js COUNTRY
-- 조달청 요약에서 안내 문구 떼기: app.js sumText ↔ report._sum
 
 ## 화면 규격
 - 다크 기본. 글자 크기는 var(--fs-xs·sm·base·md·lg·xl)만(12px 는 칩·배지·개수에만, 보조 글자는 13px).
