@@ -315,7 +315,9 @@ export async function renderGeo(opt = {}) {
     risk[c] = { lv: top.lv, why: [...new Set(rs.flatMap((r) => r.why))], alert: alerts[c] || null };
   });
   const inScope = groupEvents(evsAll.filter((e) => codes.includes(e.country))); // 화면(목록·건수·지도)에서는 같은 사건을 다룬 기사를 하나로. 등급 계산은 위에서 원래 목록(evsAll)으로 이미 끝남
-  const pCounts = Object.fromEntries(PERIODS.map(([k]) => [k, inScope.filter((e) => !e.rv && inP(e, k)).length]));
+  // 기간 버튼의 숫자 = 그 버튼을 눌렀을 때 목록에 나올 건수 (고른 나라·이벤트 종류까지 반영: 아래 listed 와 같은 조건)
+  const cSel = ui.focus ? (pins.find((x) => x.p.id === ui.focus)?.p.country || "") : ui.openC;
+  const pCounts = Object.fromEntries(PERIODS.map(([k]) => [k, inScope.filter((e) => !e.rv && inP(e, k) && inGroup(e, ui.type) && (!ui.lv || risk[e.country]?.lv === ui.lv) && (!cSel || e.country === cSel)).length]));
   if (!pCounts.hasOwnProperty(ui.period)) ui.period = "7d";
   const evs = inScope.filter((e) => inP(e, ui.period)), pl = P_LABEL[ui.period];
 
@@ -421,7 +423,8 @@ export async function renderGeo(opt = {}) {
   $$("#geoProjects [data-gc]").forEach((el) => { const go = () => { const c = el.dataset.gc; ui.openC = ui.openC === c ? null : c; const drop = focusC != null; if (drop) ui.focus = null; renderGeo({ listOnly: !drop }); setTimeout(() => (ui.openC === c ? goCountry(c) : goWorld()), drop ? 60 : 0); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
 
   // 아래: 최근 이벤트 목록
-  const listed = evs.filter((e) => inGroup(e, ui.type)).filter((e) => !ui.lv || risk[e.country]?.lv === ui.lv);
+  const selC = focusC != null ? focusC : ui.openC; // 나라를 펼쳤거나 사업을 골랐으면 아래 목록도 그 나라 것만 ("" = 수원국 없음 묶음은 거르지 않음)
+  const listed = evs.filter((e) => inGroup(e, ui.type)).filter((e) => !ui.lv || risk[e.country]?.lv === ui.lv).filter((e) => !selC || e.country === selC);
   const shown = listed.filter((e) => !e.rv), doneEv = listed.filter((e) => e.rv);
   const canRv = !!(ctx.canReview && ctx.canReview());
   $("#evSeg").innerHTML = PERIODS.map(([k, l]) => `<button data-p="${k}" class="${k === ui.period ? "active" : ""}">${l} <span class="n">${pCounts[k]}</span></button>`).join("");
@@ -437,7 +440,7 @@ export async function renderGeo(opt = {}) {
       <div class="ev-src">${String(e.id || "").startsWith("news-") ? (e.ai ? `<span class="ev-ai" title="AI가 기사 내용을 보고 사업에 영향을 줄 수 있는 사건으로 판정">AI 판정</span> · ` : `<span class="ev-ai wait" title="단어로만 분류된 상태입니다. 다음 스캔 때 AI가 판정합니다">판정 전</span> · `) : ""}${esc(e.source || "-")} · ${ymd(e.ms)}${e.url ? ` · <a href="${esc(e.url)}" target="_blank" rel="noopener">원문 ↗</a>` : ""}${e.more?.length ? ` · <button type="button" class="ev-more" data-evmore>같은 내용 ${e.more.length}건 더</button>` : ""}</div>
       ${e.more?.length ? `<div class="ev-dup hidden">${e.more.map((m) => `<div class="ev-dup-row">${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)}</a>` : esc(m.title)} <span>${esc(String(m.source || "").split(" · ").pop())} · ${ymd(m.ms)}</span></div>`).join("")}</div>` : ""}</div></div>`;
   $("#evFeed").innerHTML = shown.slice(0, 40).map(evCard).join("")
-    || `<div class="ok-box">${ui.type || ui.lv ? "이 조건에 맞는 이벤트가 없습니다" : `${pl} 수원국 이벤트가 없습니다`}</div>`;
+    || `<div class="ok-box">${ui.type || ui.lv || selC ? "이 조건에 맞는 이벤트가 없습니다" : `${pl} 수원국 이벤트가 없습니다`}</div>`;
   if (shown.length > 40) $("#evFeed").insertAdjacentHTML("beforeend", `<div class="muted small">최근 40건만 보여줍니다 (전체 ${shown.length}건)</div>`);
   // 관련 없음으로 처리한 이벤트 (접힌 칸, 되돌리기)
   const rvAll = ctx.geoReviews ? ctx.geoReviews() : {};
@@ -460,8 +463,12 @@ export async function renderGeo(opt = {}) {
     el.onmouseenter = () => hiPin(pid, true); el.onmouseleave = () => hiPin(pid, false);
     el.onclick = (e) => { if (!e.target.closest(".gc-d")) setFocus(ui.focus === pid ? null : pid); }; el.onkeydown = (e) => { if (e.key === "Enter") setFocus(ui.focus === pid ? null : pid); };
   });
-  $$("#evFeed [data-eid]").forEach((el) => el.onclick = (e) => { if (!e.target.closest("a, button, .ev-dup")) flyEvent(el.dataset.eid); });
-  $$("#evFeed [data-evmore]").forEach((bt) => bt.onclick = () => { const d = bt.closest(".ev-body").querySelector(".ev-dup"); d.classList.toggle("hidden"); bt.classList.toggle("open", !d.classList.contains("hidden")); });
+  // 카드를 누르면 지도에서 그 사건으로, 자리가 없는 나라 단위 사건은 그 나라로 (접힌 '관련 있음으로 처리한 이벤트' 칸의 카드도 같게)
+  $$("#evFeed [data-eid], #evFoot [data-eid]").forEach((el) => el.onclick = (e) => { if (e.target.closest("a, button, .ev-dup")) return; const id = el.dataset.eid;
+    if (evMarkers[id]) return flyEvent(id);
+    const c = listed.find((x) => x.id === id)?.country; if (!c || selC === c) return;
+    ui.openC = c; ui.focus = null; renderGeo({ listOnly: focusC == null }); setTimeout(() => goCountry(c), focusC != null ? 60 : 0); });
+  $$("#evFeed [data-evmore], #evFoot [data-evmore]").forEach((bt) => bt.onclick = () => { const d = bt.closest(".ev-body").querySelector(".ev-dup"); d.classList.toggle("hidden"); bt.classList.toggle("open", !d.classList.contains("hidden")); });
 
   if (!live.at && !live.loading) loadLiveQuakes().then((changed) => { if (changed && $("#view-geo").classList.contains("active")) renderGeo(); });
 }
