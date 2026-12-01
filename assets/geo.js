@@ -315,7 +315,9 @@ export async function renderGeo(opt = {}) {
     risk[c] = { lv: top.lv, why: [...new Set(rs.flatMap((r) => r.why))], alert: alerts[c] || null };
   });
   const inScope = groupEvents(evsAll.filter((e) => codes.includes(e.country))); // 화면(목록·건수·지도)에서는 같은 사건을 다룬 기사를 하나로. 등급 계산은 위에서 원래 목록(evsAll)으로 이미 끝남
-  const pCounts = Object.fromEntries(PERIODS.map(([k]) => [k, inScope.filter((e) => !e.rv && inP(e, k)).length]));
+  // 기간 버튼의 숫자 = 그 버튼을 눌렀을 때 목록에 나올 건수 (고른 나라·이벤트 종류까지 반영: 아래 listed 와 같은 조건)
+  const cSel = ui.focus ? (pins.find((x) => x.p.id === ui.focus)?.p.country || "") : ui.openC;
+  const pCounts = Object.fromEntries(PERIODS.map(([k]) => [k, inScope.filter((e) => !e.rv && inP(e, k) && inGroup(e, ui.type) && (!ui.lv || risk[e.country]?.lv === ui.lv) && (!cSel || e.country === cSel)).length]));
   if (!pCounts.hasOwnProperty(ui.period)) ui.period = "7d";
   const evs = inScope.filter((e) => inP(e, ui.period)), pl = P_LABEL[ui.period];
 
