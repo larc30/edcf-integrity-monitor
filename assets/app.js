@@ -682,9 +682,11 @@ function renderHome() {
   else $("#feed").innerHTML = !sc ? `<div class="empty">스캔 후 이곳에 이슈가 출처와 함께 표시됩니다.</div>`
     : openG.length ? `<div class="ok-box">이 조건에는 확인할 이슈가 없습니다 <span class="muted small">(전체 ${openG.length}건)</span></div>`
     : `<div class="ok-box">확인이 필요한 이슈가 없습니다</div>`;
-  if (period === "old" && shown.length) { // 30일 지난 기사: 이미 아는 과거 이력이면 한 번에 정리
-    $("#feed").insertAdjacentHTML("afterbegin", `<div class="bulk-bar"><span>30일 지난 기사 <b>${shown.length}건</b> · 이미 아는 과거 이력이면 한 번에 정리할 수 있습니다</span><button class="btn sm" id="bulkOld">모두 관련 있음</button></div>`);
-    $("#bulkOld").onclick = () => bulkReview(shown);
+  // 30일 지난 기사 한 번에 정리: '전체'에서, 묶음의 기록이 모두 30일 넘은 뉴스일 때만 (예전 '30일 이전' 탭에 있던 버튼)
+  const oldG = period === "all" ? shown.filter((g) => g.items.every((f) => f.source_type === "news" && Date.now() - pubMs(f) > 30 * DAY)) : [];
+  if (oldG.length) {
+    $("#feed").insertAdjacentHTML("afterbegin", `<div class="bulk-bar"><span>30일 지난 기사 <b>${oldG.length}건</b></span><button class="btn sm" id="bulkOld">모두 관련 있음</button></div>`);
+    $("#bulkOld").onclick = () => bulkReview(oldG);
   }
   // 참고 이력: 처리하지 않아도 되는 목록: 펼칠 때만 그림
   const refW = $("#refWrap");
