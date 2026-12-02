@@ -1753,8 +1753,8 @@ function renderCompanies() {
       <td class="t-name"><button class="co-name" data-open="${c.id}">${esc(c.name_official || c.name)}</button>${c.name_en ? `<div class="sub">${esc(c.name_en)}</div>` : ""}</td>
       <td class="t-cat">${esc(c.cat || "-")}${c.catGuess || c.category_source === "이름 추정" ? `<span class="src guess" title="업체명으로 추정: 스캔 때 DART 업종이 있으면 바뀜">추정</span>` : ""}</td>
       <td class="t-proj">${c.engagements.length ? (() => { const es = byRole(c.engagements); return es.slice(0, 3).map(engChip).join("") + (es.length > 3 ? `<span class="ej-more" title="${esc(es.slice(3).map((e) => projName(e.project_id) + " · " + e.role).join("\n"))}">외 ${es.length - 3}</span>` : ""); })() : `<span class="muted">-</span>`}</td>
-      <td class="t-risk">${sc ? (c.idle ? `<span class="muted">미참여</span>` : c.risk !== "none" ? badge(c.risk) : `<span class="ok-t">정상</span>`) : `<span class="muted">-</span>`}</td>
-      <td class="t-open">${c.open ? `<b>${c.open}</b>` : `<span class="muted">0</span>`}</td>
+      <td class="t-risk">${sc ? (c.idle ? `<span class="muted">미참여</span>` : c.risk !== "none" ? `<button type="button" class="co-iss" data-iss="${c.id}" title="이슈 보기">${badge(c.risk)}</button>` : `<span class="ok-t">정상</span>`) : `<span class="muted">-</span>`}</td>
+      <td class="t-open">${c.open ? `<button type="button" class="co-iss" data-iss="${c.id}" title="이슈 보기"><b>${c.open}</b></button>` : `<span class="muted">0</span>`}</td>
       <td class="t-id">${c.country !== "KR" ? `<span class="muted">해외</span>` : c.biz_no ? esc(fmtBiz(c.biz_no)) : `<span class="miss">없음</span>`}</td>
       <td class="t-id t-ceo">${c.ceo ? esc(c.ceo) : `<span class="muted">-</span>`}</td>
       <td class="t-act"><button type="button" class="icon-btn ibtn del" data-del="${c.id}" title="삭제" aria-label="${esc(c.name)} 삭제">${TRASH}</button></td>
@@ -1769,6 +1769,7 @@ function renderCompanies() {
   $$("#pool [data-sel]").forEach((x) => x.onchange = () => { x.checked ? coState.sel.add(x.dataset.sel) : coState.sel.delete(x.dataset.sel); renderCompanies(); });
   $$("#pool [data-open]").forEach((x) => x.onclick = () => openCompanyForm(x.dataset.open)); // 업체 관리에서는 업체 정보 팝업 (이슈·검사 결과는 팝업 안 버튼으로)
   $$("#pool [data-del]").forEach((x) => x.onclick = () => deleteCompanies([x.dataset.del]));
+  $$("#pool [data-iss]").forEach((x) => x.onclick = (e) => { e.stopPropagation(); openCompany(x.dataset.iss); }); // 등급·미확인을 누르면 그 업체의 이슈 창 (이름은 정보 수정 팝업)
 }
 // 여러 업체 삭제 (수집된 이슈도 함께)
 async function deleteCompanies(ids) {
