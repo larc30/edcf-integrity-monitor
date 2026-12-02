@@ -3290,3 +3290,8 @@ button.pl-nt:hover { text-decoration: none; }
 #dartPickForm .dp-list { position: relative; flex: 1 1 auto; min-height: 0; max-height: none; margin: 4px 0 0; }
 #dartPickForm .dp-skip label { position: relative; }
 #dartPickForm .dp-foot { position: static; flex: none; margin: 14px 0 0; padding: 0; border-top: 0; background: none; }
+
+/* 수원국 지도: 겹침 정리(declutter)가 끝날 때까지 나라 이름·이름표를 숨김 · 끝나면 살짝 나타남 */
+.geo-map .cn, .geo-map .cpn, .geo-map .pin-lb { transition: opacity .15s ease-out; }
+#geoMap.dc-wait .cn, #geoMap.dc-wait .cpn, #geoMap.dc-wait .pin-lb { opacity: 0; transition: none; }
+html.lite .geo-map .cn, html.lite .geo-map .cpn, html.lite .geo-map .pin-lb { transition: none; }

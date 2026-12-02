@@ -672,6 +672,7 @@ function ensureMap() {
   layers = { halo: L.layerGroup().addTo(map), focus: L.layerGroup().addTo(map), ev: L.layerGroup().addTo(map), pin: L.layerGroup().addTo(map) };
   map.on("zoomend", zoomClass);
   map.on("zoomend", () => { if (mapState && (pinMode() !== map._pinMode || map._pinMode === "country" || pinSpread().sig !== map._pinSig)) drawPins(); }); // 확대 단계가 바뀌면 나라 핀 ↔ 사업 핀 (나라 핀은 확대할 때마다 밀어내기를 다시 계산)
+  map.on("zoomstart", () => $("#geoMap")?.classList.add("dc-wait")); // 확대 중에는 이름표를 숨기고, 끝나면 정리한 것만 보임
   map.on("zoomend moveend", declutterSoon);
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   map._fitted = false;
@@ -870,7 +871,8 @@ function syncBack() {
 const SIDES = ["r", "l", "b", "t"];
 // 여러 번 불려도 한 번만 (그리기·확대·이동이 겹칠 때마다 통째로 다시 재던 것을 줄임)
 let dcTimer = 0;
-function declutterSoon() { clearTimeout(dcTimer); dcTimer = setTimeout(declutter, 40); }
+// 정리가 끝날 때까지 이름표를 숨겨 둠 (2026-12-02: 모든 나라 이름이 한꺼번에 떴다가 겹친 것이 사라지는 장면이 보였음)
+function declutterSoon() { $("#geoMap")?.classList.add("dc-wait"); clearTimeout(dcTimer); dcTimer = setTimeout(() => { try { declutter(); } finally { $("#geoMap")?.classList.remove("dc-wait"); } }, 40); }
 // 이름표 자리 찾기: 화면에서 한 번만 재고(핀·이름표 크기·나라 이름) 자리는 계산으로 정한 뒤 한꺼번에 반영
 // (예전에는 이름표를 하나씩 옮겨 보며 그때마다 화면 배치를 다시 계산해서, 사업이 많으면 누를 때마다 수백 ms 멈췄음)
 // 이름표 위치는 style.css 의 .pin-lb(오른쪽 left 34 · top 3) · .l(오른쪽 끝이 핀 왼쪽 6) · .b(가운데 · top 34) · .t(가운데 · top -30) 와 같아야 함
