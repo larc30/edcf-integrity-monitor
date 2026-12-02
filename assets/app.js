@@ -370,7 +370,11 @@ const urlKey = (u) => { try { const x = new URL(u); return x.pathname.replace(/\
 const isOfficial = (f) => (f.source_type || "news") !== "news";
 function sameCompanyIssue(a, b) {
   if (isOfficial(a) || isOfficial(b)) return isOfficial(a) && isOfficial(b) && a.source_name === b.source_name;
-  if (a.category && a.category !== "기타" && a.category === b.category && Math.abs(pubMs(a) - pubMs(b)) <= 3 * DAY + 3600e3) return true;
+  const near = Math.abs(pubMs(a) - pubMs(b)) <= 3 * DAY + 3600e3;
+  if (a.category && a.category !== "기타" && a.category === b.category && near) return true;
+  // 한쪽이라도 분류가 비었으면 요약 글이 비슷할 때 같은 사건 (2026-12-02: 분류 없는 같은 사건 기사가 따로 세어졌음 · grouping.py 와 같게)
+  const noCat = (f) => !f.category || f.category === "기타";
+  if (near && (noCat(a) || noCat(b)) && a.summary && b.summary && titleSim(a.summary, b.summary, a.company_name) >= 0.4) return true;
   return titleSim(a.title, b.title, a.company_name) >= 0.6;
 }
 const issueRank = (a, b) => (LV[b.level] - LV[a.level]) || (isOfficial(b) - isOfficial(a)) || pubMs(b) - pubMs(a);

@@ -6,6 +6,7 @@
  ③ 같은 업체 · 제목이 거의 같음 (업체명을 뺀 제목의 글자 쌍 60% 이상 일치)
  ④ 같은 업체 · 같은 공식 명단의 기록 여러 건 (예: EDCF 제재 이력)
  ⑤ AI(Claude)가 판정할 때 '같은 사건'으로 표시한 기록 (same_as)
+ ⑥ 같은 업체 · 보도일 3일 이내 · 한쪽이라도 분류가 비었고 요약 글의 글자 쌍 40% 이상 일치
 처리 상태(new/reviewed/dismissed)가 다른 기록끼리는 묶지 않음.
 """
 import re
@@ -15,6 +16,7 @@ from urllib.parse import urlparse
 LEVEL_ORDER = {"red": 3, "orange": 2, "yellow": 1, "none": 0}
 NEAR_DAYS = 3
 SIM = 0.6
+SUM_SIM = 0.4  # 분류가 빈 기사: 요약 글 일치율 (같은 사건 0.49 · 다른 사건 0.05 정도)
 
 
 def norm_title(t: str | None) -> str:
@@ -63,7 +65,13 @@ def same_company_issue(a: dict, b: dict) -> bool:
         return _official(a) and _official(b) and a.get("source_name") == b.get("source_name")
     da, db_ = _day(a), _day(b)
     cat = a.get("category")
-    if cat and cat != "기타" and cat == b.get("category") and da is not None and db_ is not None and abs(da - db_) <= NEAR_DAYS:
+    near = da is not None and db_ is not None and abs(da - db_) <= NEAR_DAYS
+    if cat and cat != "기타" and cat == b.get("category") and near:
+        return True
+    # 한쪽이라도 분류가 비었으면 요약 글이 비슷할 때 같은 사건 (2026-12-02 · app.js sameCompanyIssue 와 같게)
+    no_cat = lambda f: not f.get("category") or f.get("category") == "기타"
+    if near and (no_cat(a) or no_cat(b)) and a.get("summary") and b.get("summary") \
+            and title_sim(a.get("summary"), b.get("summary"), a.get("company_name")) >= SUM_SIM:
         return True
     return title_sim(a.get("title"), b.get("title"), a.get("company_name")) >= SIM
 
