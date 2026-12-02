@@ -55,7 +55,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - **참고**(yellow)는 등급이 아니라 지난 이력(회색 배지, 접힌 '참고 이력'). 등급 계산·메일·미확인 수에 안 들어감.
 - 기사로만 확인되는 기간 있는 처분: 종료일이 적혀 있고 오늘이 그 전일 때만 red. AI 가 `valid_until` 을 적고, 지나면 화면(app.js loadAll)·보고서(report.load_overview)가 orange 로 내려 보여 줌(끝난 지 1년 넘으면 yellow).
 - 등급은 진행 중 사업에 참여 중인 업체에만. 사업이 모두 완료됐거나 미연결이면 어디서나 회색 '미참여'(이슈 기록은 상세에서 보임). 대시보드·보고서·메일 범위도 같음(app.js dashCompanies ↔ report.load_overview).
-- 배지 색: 밝은 화면 경고 #D92D20/흰 · 주의 #F57C00/#2B1400 · 참고 #E2E8F0/#475569, 어두운 화면 #FF5A5F · #FF9F1C · #334155/#CBD5E1 (style.css .badge ↔ app.js BF).
+- 배지 색: 밝은 화면 경고 #D92D20/흰 · 주의 #F57C00/#2B1400 · 참고 #E2E8F0/#475569, 어두운 화면 #FF5A5F · #FF9F1C · #334155/#CBD5E1 (style.css .badge ↔ report.BADGE ↔ app.js BF).
 - 수원국(geo.js siteRisk · GEO_RULES): 사업지마다 정하고 나라 등급 = 그 나라 사업 중 가장 높은 것.
   - 경고 = 사업지 여행경보 3·4단계 · 전 지역 특별여행주의보 · 예상 진도 6+ 지진(7일) · 50km 안 테러·분쟁(14일) · GDACS 빨강 300km(7일)
   - 주의 = 사업지 2단계 · 일부 지역 특별여행주의보 · 예상 진도 5 지진(7일) · 200km 안 테러·분쟁(14일) · 100km 안 홍수·태풍·산불·화산(7일) · 50km 안 시위·감염병(7일) · GDACS 주황 300km(7일) · WHO 발표(같은 나라 30일)
@@ -115,6 +115,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - 이슈 카드: 업체별로 따로. [✓ 관련 있음] [✕ 관련 없음](이유 필수: DISMISS_REASONS) → 처리하면 결과 표시 + [되돌리기](자동 처리된 같은 사건도 함께 풂). 출처 줄에는 '원문'만, 근거는 요약에 마우스를 올리면. '같은 내용 N건 더'는 글자 버튼. 목록 아래 접힌 줄: 참고 이력 · 관련 있음으로 처리한 이슈.
 - 기간(이슈·이벤트 공통): 전체 · 24시간 · 최근 7일 · 최근 30일('30일 이전'은 2026-12-01 사용자가 뺌: 전체로 봄). 공식 제재 기록은 기간과 무관하게 항상. 버튼의 숫자 = 그 버튼을 눌렀을 때 목록에 나올 건수. 업체 화면 '전체'에는 30일 넘은 뉴스 묶음이 있을 때만 맨 위에 '30일 지난 기사 N건 [모두 관련 있음]'(bulkReview: 등급은 그대로, AI 사례에는 안 씀).
 - [판단 가이드](GUIDE_HTML · GUIDE_CASES · GUIDE_REASONS): 위 등급 세 칸 / 아래 왼쪽 처리 버튼 네 줄 + 관련 없음 이유 다섯 줄 / 오른쪽 상황별 판단 열두 줄(상황 | 칩 | 덧붙임). 인쇄는 A4 가로 한 장(GUIDE_PRINT_CSS).
+- [DART 동명 기업 고르기] 창: 목록만 스크롤하고 버튼 줄은 아래 고정(팝업 자체는 안 움직임).
 - 공식 제재 명단 창: 출처별 세 칸(EDCF · 조달청 · MDB), 지금 볼 것만 펼치고 과거 기록은 접음, EXIMIIS 올리기. MDB 한국 국적·붙여넣기 창에는 [← 공식 제재 명단].
 - 업체 상세(오른쪽 창)는 보기 전용: 이슈 → 업체 정보 → 참여 사업 → 검사 결과(✓ ! ✕ – 는 '검사를 했는지'만). 동작은 [업체 스캔] · [보고서](HWPX) · [정보 수정](팝업) · 이슈 ✓/✕.
 - 상단: 로고 · 화면 스위치 · 업체 검색(#coFind) · 관리자 모드 · 계정 메뉴(글자 크기 · 밝기 · 가벼운 모드 · 사용 매뉴얼 PDF/동영상 · 로그아웃).
@@ -139,9 +140,9 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - [연결 확인](monitor/conncheck.py): requests{task:'check'} → 각 API를 가볍게 실제 호출 → meta/status.conn_check.
 
 ## 메일 · 보고서
-- 메일(monitor/report.py, v6)과 PDF 보고서(app.js buildReport)는 같은 틀(남색 머리 · 등급 세 칸 · 옅은 남보라 띠 제목, 로고), 내용은 다름: 메일 = 오늘 새로 나온 것의 건수만, 보고서 = 지금 상태. 한쪽 모양을 바꾸면 다른 쪽도 같이 볼 것.
-- 메일에는 업체 이름·기사 요약·참여 사업을 싣지 않음(2026-12-01 사용자 결정: 개인 메일함에 남지 않게, 내용은 대시보드에서만). 본문 = 등급 세 칸 숫자 + 새 이슈 건수(공식 제재 명단 / 뉴스 / 수원국 새 공식 경보) + 대시보드 버튼. 새 이슈가 없는 날에도 당분간 보냄(나중에 안 보내게 바꿀 수 있음).
-- 메일 제목 '[EDCF RADAR] MM/DD 경고 N · 주의 N'. 같은 업체의 뉴스를 7일 안에 이미 보냈으면 생략(등급이 오르면 보냄). 자동 처리(auto_same)는 안 셈. 전날 대비 숫자는 범위가 10% 넘게 달라진 날에는 안 붙임. 설정 > 메일 [미리보기 · 보내기].
+- 메일(monitor/report.py, v5)과 PDF 보고서(app.js buildReport)는 같은 틀(남색 머리 · 등급 세 칸 · 옅은 남보라 띠 제목 · 옅은 등급 색 면, 로고), 내용은 다름: 메일 = 오늘 새로 나온 것, 보고서 = 지금 상태. 한쪽 모양을 바꾸면 다른 쪽도 같이 볼 것.
+- 메일 본문에는 업체 이름·기사 요약·참여 사업이 들어감(2026-12-01 건수만 싣게 바꿨다가 12-02 사용자가 팀과 합의해 예전대로 되돌림 · 건수만 싣는 판은 PR #182 의 report.py). 새 이슈가 없는 날에도 보냄.
+- 메일 제목 '[EDCF RADAR] MM/DD 경고 N · 주의 N'. 같은 업체의 뉴스를 7일 안에 이미 보냈으면 생략(등급이 오르면 보냄). 자동 처리(auto_same)는 뺌. 전날 대비 숫자는 범위가 10% 넘게 달라진 날에는 안 붙임. 설정 > 메일 [미리보기 · 보내기].
 - PDF 보고서: ① 경고·주의 업체(업체마다 한 줄) ② 경고·주의 업체가 있는 사업(수원국 리스크 칸 포함). 기사 목록은 '자세한 목록 포함'에서만.
 - 업체별 HWPX 보고서(app.js companyHwpx, 양식 틀 assets/hwpx-company.json ← tools/build_hwpx.py): 재무현황·캡처 그림은 안 채움, 캡처 자리는 조회 결과를 글로. 한글에서 열리는지는 사용자 확인.
 - 사용 매뉴얼: manual/ 의 PDF·동영상(가상 데이터), 만드는 스크립트 tools/manual/. 화면이 크게 바뀌면 다시 만듦.
@@ -150,8 +151,9 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - TOPIC_QUERIES: monitor/scanner.py ↔ assets/app.js
 - 업종 6종: monitor/category.py ↔ app.js CATS·CAT_RULES ↔ functions fromKsic
 - 이슈 묶기: monitor/grouping.py ↔ app.js groupFindings
-- 역할 이름: app.js normRole ↔ report.norm_role
+- 역할 순서·이름: app.js ROLES·ROLE_ORDER·normRole ↔ report.ROLE_ORDER·norm_role
 - 업체명 정규화: monitor/textutil.norm ↔ functions norm
+- 조달청 요약에서 안내 문구 떼기: app.js sumText ↔ report._sum
 - 수원국 나라·도시·이벤트 종류: monitor/geo.py COUNTRY·CITY·EVENT_WORDS ↔ assets/geo.js GEO_COUNTRY·GEO_CITY·GEO_TYPES ↔ app.js COUNTRY
 
 ## 화면 규격
