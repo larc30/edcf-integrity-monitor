@@ -150,7 +150,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 ## 같은 기준을 두 곳에서 유지
 - TOPIC_QUERIES: monitor/scanner.py ↔ assets/app.js
 - 업종 6종: monitor/category.py ↔ app.js CATS·CAT_RULES ↔ functions fromKsic
-- 이슈 묶기: monitor/grouping.py ↔ app.js groupFindings
+- 이슈 묶기: monitor/grouping.py ↔ app.js groupFindings(같은 업체 사건 = 같은 분류·3일 안 · 한쪽 분류가 비면 요약 40% 이상 일치·3일 안 · 제목 60% 이상 · AI same_as)
 - 역할 순서·이름: app.js ROLES·ROLE_ORDER·normRole ↔ report.ROLE_ORDER·norm_role
 - 업체명 정규화: monitor/textutil.norm ↔ functions norm
 - 조달청 요약에서 안내 문구 떼기: app.js sumText ↔ report._sum
