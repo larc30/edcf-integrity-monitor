@@ -3295,3 +3295,9 @@ button.pl-nt:hover { text-decoration: none; }
 .geo-map .cn, .geo-map .cpn, .geo-map .pin-lb { transition: opacity .15s ease-out; }
 #geoMap.dc-wait .cn, #geoMap.dc-wait .cpn, #geoMap.dc-wait .pin-lb { opacity: 0; transition: none; }
 html.lite .geo-map .cn, html.lite .geo-map .cpn, html.lite .geo-map .pin-lb { transition: none; }
+
+/* 업체 관리 표: 등급 배지 · 미확인 숫자를 누르면 이슈 창 */
+.co-table .co-iss { border: 0; background: none; padding: 2px 4px; margin: -2px -4px; border-radius: var(--r-s); font: inherit; color: inherit; cursor: pointer; }
+.co-table .co-iss:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.co-table .co-iss:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.co-table .co-iss:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); }
