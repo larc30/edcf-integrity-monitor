@@ -3301,3 +3301,10 @@ html.lite .geo-map .cn, html.lite .geo-map .cpn, html.lite .geo-map .pin-lb { tr
 .co-table .co-iss:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .co-table .co-iss:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .co-table .co-iss:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+
+/* 최근 7일: 요일 칸 · 제목 옆 '새로 잡힌 이슈'를 누르면 그날 잡힌 이슈 창 */
+.wk-card .wk-sub { border: 0; background: none; padding: 2px 6px; margin: -2px -6px; border-radius: var(--r-s); font-family: inherit; cursor: pointer; }
+.wk-card .wk-sub:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.rk-trend .wk2 .wk-hit { fill: transparent; cursor: pointer; }
+.rk-trend .wk2 .wk-hit:hover { fill: color-mix(in srgb, var(--text) 6%, transparent); }
+#drawerBody .rl-row .rl-top > .badge { flex: none; }
