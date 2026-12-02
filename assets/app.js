@@ -266,6 +266,7 @@ const rerender = () => {
   if (!$("#drawer").classList.contains("open")) return;
   if (state.openCid) openCompany(state.openCid, state.drawerBack);
   else if (state.riskList) openRiskList(state.riskList, "keep");
+  else if (state.dayList != null) openDayList(state.dayList, "keep");
   else if (state.openPid) openProject(state.openPid);
 };
 // 글자 크기: 상단 [가] 버튼으로 보통 → 크게 → 아주 크게 (모든 탭 같은 비율로)
@@ -605,12 +606,14 @@ function renderHome() {
   const delta = (lv) => { if (!prevN) return ""; const d = byLv[lv].length - prevN[lv]; return d ? `<span class="rk-d ${lv !== "none" ? (d > 0 ? "up" : "down") : ""}" title="어제 ${prevN[lv]}">${d > 0 ? "+" : "−"}${Math.abs(d)}</span>` : ""; };
   // 최근 7일: 그날 새로 잡힌 경고·주의 이슈 수 (처음 잡힌 때 기준, 같은 사건은 1건, '관련 없음'은 뺌)
   // 경고·주의를 위아래 두 줄로 (겹치지 않게), 부드러운 곡선 + 은은한 채움, 숫자는 매일 작게 · 오늘만 크게
-  const newByDay = (k) => {
+  const dayGroups = (k) => {
     const end = dayEnd(k), start = end - DAY + 1;
     const list = state.findings.filter((f) => ids.has(f.company_id) && f.status !== "dismissed" && (f.level === "red" || f.level === "orange")
       && (f.first_seen_ms || pubMs(f)) >= start && (f.first_seen_ms || pubMs(f)) <= end).map((f) => ({ ...f, status: "new" })); // 처리 상태와 관계없이 그날 잡힌 것
-    return groupFindings(list).reduce((a, g) => (g.items.some((f) => f.level === "red") ? a.r++ : a.o++, a), { r: 0, o: 0 });
+    return groupFindings(list);
   };
+  state.dayGroups = dayGroups; // [최근 7일]에서 날짜를 누르면 여는 오른쪽 창(openDayList)이 같은 계산을 씀
+  const newByDay = (k) => dayGroups(k).reduce((a, g) => (g.items.some((f) => f.level === "red") ? a.r++ : a.o++, a), { r: 0, o: 0 });
   const spark = () => {
     if (!sc) return "";
     const wk = Array.from({ length: 7 }, (_, i) => newByDay(6 - i)), max = Math.max(...wk.map((x) => Math.max(x.r, x.o)), 1), WD = "일월화수목금토";
@@ -624,8 +627,9 @@ function renderHome() {
       return `<line class="base" x1="0" x2="${W}" y1="${base}" y2="${base}"/>
         <path class="area ${k}" d="${area}" fill="url(#wkg-${k})"/><path class="line ${k}" d="${d}"/>${dots}`;
     };
-    const days = wk.map((_, i) => `<text class="day ${i === 6 ? "now" : ""}" x="${X(i).toFixed(1)}" y="${H - 3}">${dayN(i)}</text>`).join("");
-    return `<div class="card-head"><h2>최근 7일</h2><span class="wk-sub">새로 잡힌 이슈</span></div>
+    const days = wk.map((_, i) => `<text class="day ${i === 6 ? "now" : ""}" x="${X(i).toFixed(1)}" y="${H - 3}">${dayN(i)}</text>`).join("")
+      + wk.map((x, i) => `<rect class="wk-hit" data-wk="${6 - i}" x="${(X(i) - 20).toFixed(1)}" y="0" width="40" height="${H}" rx="8"><title>${dayN(i)} 새로 잡힌 이슈 ${x.r + x.o}건</title></rect>`).join("");
+    return `<div class="card-head"><h2>최근 7일</h2><button type="button" class="wk-sub" data-wk="0">새로 잡힌 이슈</button></div>
       <div class="rk-trend"><svg class="wk2" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 7일 새로 잡힌 경고 ${wk.map((x) => x.r).join(", ")}건, 주의 ${wk.map((x) => x.o).join(", ")}건">
         <defs><linearGradient id="wkg-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--red)" stop-opacity=".38"/><stop offset="1" stop-color="var(--red)" stop-opacity="0"/></linearGradient>
         <linearGradient id="wkg-o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--orange)" stop-opacity=".38"/><stop offset="1" stop-color="var(--orange)" stop-opacity="0"/></linearGradient></defs>
@@ -641,7 +645,7 @@ function renderHome() {
         <div class="rk-lv">${LEVEL[lv]}${delta(lv)}</div>
         <div class="rk-names ${sc && l.length && lv !== "none" ? "" : "zero"}">${!sc ? "스캔 전" : lv === "none" ? (l.length ? `이슈 없음${l.filter((c) => c.ref).length ? ` · 참고 ${l.filter((c) => c.ref).length}` : ""}` : "해당 업체 없음") : ""}</div></button>`;
     }).join("");
-  { const wk = spark(); $("#wkCard").innerHTML = wk; $("#wkCard").classList.toggle("hidden", !wk); }
+  { const wk = spark(); $("#wkCard").innerHTML = wk; $("#wkCard").classList.toggle("hidden", !wk); $$("#wkCard [data-wk]").forEach((x) => x.onclick = () => openDayList(+x.dataset.wk)); }
   // ② 공식 제재 명단 대조: 출처별(EXIMIIS·조달청·MDB) 현황만: 아래 이슈 목록과 겹치지 않게
   const off = state.findings.filter((f) => ids.has(f.company_id) && f.source_type !== "news" && f.status !== "dismissed");
   const oc = { edcf: [new Set(), new Set()], pps: [new Set(), new Set()], mdb: [new Set(), new Set()] }; // [지금 제재 중, 그 밖]
@@ -1235,7 +1239,7 @@ function openProject(pid) {
   const open = state.findings.filter((f) => ids.has(f.company_id) && f.status === "new");
   const hot = groupFindings(open.filter((f) => f.level === "red" || f.level === "orange")), refN = groupFindings(open.filter((f) => f.level === "yellow")).length;
   const al = state.geo?.alerts?.[p.country], AL = ["", "1단계 여행유의", "2단계 여행자제", "3단계 출국권고", "4단계 여행금지"];
-  state.openCid = null; state.drawerBack = null; state.riskList = null; state.openPid = pid;
+  state.openCid = null; state.drawerBack = null; state.riskList = null; state.openPid = pid; state.dayList = null;
   $("#drawerTitle").innerHTML = `<div class="d-name"><span class="nm">${esc(p.name)}</span>${sc && cs.length ? badge(top) : ""}</div>
     <div class="d-engs"><span class="d-eng">${esc(COUNTRY[p.country] || "수원국 미지정")}</span>${al?.level ? (() => { const sa = siteAlert(al, { ll: projectPoint(p)?.ll, country: p.country, ...siteOpt(p, projectPoint(p)) }); return sa.lv ? `<span class="d-eng" title="${esc(sa.refs.length ? "일부 지역은 더 높음: " + sa.refs.join(" / ") : "")}">여행경보 ${AL[sa.lv]}${sa.refs.length ? " (사업지 기준)" : ""}</span>` : ""; })() : ""}${p.owner ? `<span class="d-eng">담당 ${esc(p.owner.split("@")[0])}</span>` : ""}</div>`;
   const body = $("#drawerBody");
@@ -1256,13 +1260,41 @@ function openProject(pid) {
 }
 function openRiskList(lv, scroll = "top") {
   const list = scopeCompanies().filter((c) => c.risk === lv).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name));
-  state.openCid = null; state.drawerBack = null; state.riskList = lv; state.openPid = null;
+  state.openCid = null; state.drawerBack = null; state.riskList = lv; state.openPid = null; state.dayList = null;
   $("#drawerTitle").innerHTML = `<div class="d-name"><span class="nm">${LEVEL[lv]} 업체</span><span class="cnt">${list.length}개</span><span class="tag">${scope === "mine" ? mineLabel() : "EDCF 전체"}</span></div>
     <div class="d-sub">${{ red: "지금 유효한 제재가 있는 업체", orange: "제재로 이어질 수 있는 사안이 진행 중인 업체", none: "경고·주의 이슈가 없는 업체" }[lv] || ""}</div>`;
   const body = $("#drawerBody");
   body.innerHTML = list.length ? `<div class="rl">${list.map(riskRow).join("")}</div>` : `<div class="empty small">해당 업체가 없습니다</div>`;
   $$("[data-rl]", body).forEach((x) => {
     const go = () => { state.rlScroll = body.scrollTop; openCompany(x.dataset.rl, lv); };
+    x.onclick = go; x.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  });
+  if (scroll === "top") body.scrollTop = 0; else if (scroll === "back") body.scrollTop = state.rlScroll || 0;
+  $("#drawer").classList.add("open"); $("#drawerBg").classList.add("open");
+}
+// [최근 7일]의 날짜를 누르면: 그날 처음 잡힌 경고·주의 이슈 (그래프 숫자와 같은 계산 · 처리한 것도 포함, 관련 없음은 뺌)
+function openDayList(k, scroll = "top") {
+  const gs = (state.dayGroups ? state.dayGroups(k) : []).map((g) => ({ ...g, lv: g.items.some((f) => f.level === "red") ? "red" : "orange" }))
+    .sort((a, b) => (a.lv === b.lv ? 0 : a.lv === "red" ? -1 : 1) || b.newest - a.newest);
+  state.openCid = null; state.drawerBack = null; state.riskList = null; state.openPid = null; state.dayList = k;
+  const d = new Date(Date.now() - k * DAY), label = k === 0 ? "오늘" : `${d.getMonth() + 1}/${d.getDate()} (${"일월화수목금토"[d.getDay()]})`;
+  const nR = gs.filter((g) => g.lv === "red").length;
+  $("#drawerTitle").innerHTML = `<div class="d-name"><span class="nm">${label} 새로 잡힌 이슈</span><span class="cnt">${gs.length}건</span><span class="tag">${scope === "mine" ? mineLabel() : "EDCF 전체"}</span></div>
+    <div class="d-sub">경고 ${nR} · 주의 ${gs.length - nR}</div>`;
+  const real = (id) => state.findings.find((f) => f.id === id);
+  const row = (g) => {
+    const f = g.rep, done = g.ids.every((id) => real(id)?.status === "reviewed");
+    const names = g.companies.map((c) => c.name || state.companies.find((x) => x.id === c.id)?.name || "-");
+    return `<div class="rl-row ${g.lv}" data-rl="${g.companies[0]?.id || f.company_id}" role="button" tabindex="0">
+      <div class="rl-top">${badge(g.lv)}<b class="rl-name">${esc(names.slice(0, 2).join(" · "))}${names.length > 2 ? ` 외 ${names.length - 2}` : ""}</b>${f.category && f.category !== "기타" ? `<span class="rl-cat">${esc(f.category)}</span>` : ""}${done ? `<span class="rl-done">관련 있음</span>` : `<span class="rl-open">미확인</span>`}<span class="rl-arr">›</span></div>
+      <div class="rl-why">${esc(sumText(f))}</div>
+      <div class="rl-src">${esc(f.source_name || "-")} · ${esc(f.published_at || "날짜 미상")}${g.items.length > 1 ? ` · 같은 내용 ${g.items.length - 1}건 더` : ""}</div>
+    </div>`;
+  };
+  const body = $("#drawerBody");
+  body.innerHTML = gs.length ? `<div class="rl">${gs.map(row).join("")}</div>` : `<div class="empty small">${label} 새로 잡힌 경고·주의 이슈가 없습니다</div>`;
+  $$("[data-rl]", body).forEach((x) => {
+    const go = () => { state.rlScroll = body.scrollTop; openCompany(x.dataset.rl, "d:" + k); };
     x.onclick = go; x.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
   });
   if (scroll === "top") body.scrollTop = 0; else if (scroll === "back") body.scrollTop = state.rlScroll || 0;
@@ -1283,12 +1315,12 @@ function openCompany(cid, back = null) {
   const c = state.companies.find((x) => x.id === cid);
   if (!c) return;
   const switching = state.openCid !== cid; // 다른 업체로 바꿀 때만 맨 위로 (다시 그릴 때는 보던 위치 유지)
-  state.openCid = cid; state.drawerBack = back; state.openPid = null; if (!back || String(back).startsWith("p:")) state.riskList = null;
+  state.openCid = cid; state.drawerBack = back; state.openPid = null; if (!back || String(back).startsWith("p:") || String(back).startsWith("d:")) state.riskList = null; if (!String(back || "").startsWith("d:")) state.dayList = null;
   const fs = state.findings.filter((f) => f.company_id === cid && f.status !== "dismissed");
   const dismissed = state.findings.filter((f) => f.company_id === cid && f.status === "dismissed");
   const groups = groupFindings(fs), sc = scanned();
   const hint = (t) => t ? `<em>${esc(t)}</em>` : "";
-  $("#drawerTitle").innerHTML = `${back ? `<button type="button" class="d-back" id="dBack">← ${String(back).startsWith("p:") ? "사업으로" : back === "official" ? "공식 제재 명단" : LEVEL[back] + " 업체 목록"}</button>` : ""}<div class="d-name"><span class="nm">${esc(c.name)}</span>${sc ? coBadge(c) : ""}</div>
+  $("#drawerTitle").innerHTML = `${back ? `<button type="button" class="d-back" id="dBack">← ${String(back).startsWith("p:") ? "사업으로" : String(back).startsWith("d:") ? "새로 잡힌 이슈" : back === "official" ? "공식 제재 명단" : LEVEL[back] + " 업체 목록"}</button>` : ""}<div class="d-name"><span class="nm">${esc(c.name)}</span>${sc ? coBadge(c) : ""}</div>
     <div class="d-sub">${c.engagements.length ? `참여 사업 ${c.engagements.length} · ${ROLE_ORDER.filter((r) => c.engagements.some((e) => e.role === r)).map((r) => `${esc(r)} ${c.engagements.filter((e) => e.role === r).length}`).join(" · ")}` : "사업 미연결"}${c.cat ? ` · ${esc(c.cat)}` : ""}</div>`;
   // 순서: 이슈 → 업체 정보 → 참여 사업 → 검사 결과 (찾아온 사람이 먼저 보는 순서대로, 같은 내용은 한 번만)
   const engRow = (e, i) => `<div class="d-row eng">${roleTag(e.role)}<span class="de-n">${esc(projName(e.project_id))}</span>${stageTag(e)}</div>`; // 오른쪽 창은 보기만: 연결·빼기·삭제는 업체 정보 팝업([정보 수정])에서만
@@ -1326,7 +1358,7 @@ function openCompany(cid, back = null) {
   $$("#drawerBody [data-open]").forEach((x) => x.onclick = () => openCompany(x.dataset.open));
   $("#dScan").onclick = () => runWorkflow({ task: "scan", companies: c.name }, `'${c.name}' 스캔`);
   $("#dHwpx").onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true; try { await companyHwpx(cid); } catch (e) { console.error(e); toast("보고서를 만들지 못했습니다: " + (e.message || ""), 6000); } b.disabled = false; };
-  $("#dBack")?.addEventListener("click", () => { if (back === "official") { closeDrawer(); return openOfficial(); } String(back).startsWith("p:") ? openProject(String(back).slice(2)) : openRiskList(back, "back"); });
+  $("#dBack")?.addEventListener("click", () => { if (back === "official") { closeDrawer(); return openOfficial(); } String(back).startsWith("p:") ? openProject(String(back).slice(2)) : String(back).startsWith("d:") ? openDayList(+String(back).slice(2), "back") : openRiskList(back, "back"); });
   if (switching) $("#drawerBody").scrollTop = 0;
   $("#dEdit")?.addEventListener("click", () => openCompanyForm(cid));
   $("#drawer").classList.add("open"); $("#drawerBg").classList.add("open");
@@ -1411,7 +1443,7 @@ async function companyHwpx(cid) {
   return blob;
 }
 window.__hwpx = (cid) => hwpxData(state.companies.find((x) => x.id === cid)); // 점검용
-function closeDrawer() { $("#drawer").classList.remove("open"); $("#drawerBg").classList.remove("open"); state.openCid = null; state.riskList = null; state.drawerBack = null; state.openPid = null; }
+function closeDrawer() { $("#drawer").classList.remove("open"); $("#drawerBg").classList.remove("open"); state.openCid = null; state.riskList = null; state.dayList = null; state.drawerBack = null; state.openPid = null; }
 $("#drawerClose").onclick = closeDrawer; $("#drawerBg").onclick = closeDrawer;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeDrawer(); closeModal(); } });
 
@@ -3483,7 +3515,7 @@ async function reviewGeoEvent(evs, s) {
 initGeo({
   state, esc, info, isMine, mineLabel, ICON_USER, ICON_ORG,
   geoReviews: () => state.geoReviews || {}, canReview: () => canManage(), reviewGeoEvent, closeDrawer,
-  openDrawer: (title, body) => { state.openCid = null; state.drawerBack = null; state.riskList = null; state.openPid = null; $("#drawerTitle").innerHTML = title; const el = $("#drawerBody"); el.innerHTML = body; el.scrollTop = 0; $("#drawer").classList.add("open"); $("#drawerBg").classList.add("open"); return el; },
+  openDrawer: (title, body) => { state.openCid = null; state.drawerBack = null; state.riskList = null; state.openPid = null; state.dayList = null; $("#drawerTitle").innerHTML = title; const el = $("#drawerBody"); el.innerHTML = body; el.scrollTop = 0; $("#drawer").classList.add("open"); $("#drawerBg").classList.add("open"); return el; },
   getScope: () => { scopeCompanies(); return scope; },
   setScope: (v) => { scope = v; try { localStorage.setItem("edcf_scope2", scope); } catch {} },
   companyTally: (pid) => { const t = { red: 0, orange: 0, none: 0, total: 0, list: [] }; state.companies.forEach((c) => { if (c.engagements.some((e) => e.project_id === pid)) { const lv = scanned() ? c.risk : "none"; t[lv]++; t.total++; if (lv === "red" || lv === "orange") t.list.push({ id: c.id, name: c.name, lv }); } }); t.list.sort((a, b) => (a.lv === b.lv ? a.name.localeCompare(b.name, "ko") : a.lv === "red" ? -1 : 1)); return t; }, // list = 경고·주의 업체 이름 (수원국 사업 상세에 보여 줌)
