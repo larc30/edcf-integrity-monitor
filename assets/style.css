@@ -3283,3 +3283,10 @@ button.pl-nt:hover { text-decoration: none; }
 .ev-fc:hover { background: color-mix(in srgb, var(--accent-2) 24%, transparent); } .ev-fc:hover svg { opacity: 1; }
 .gc-new.go { cursor: pointer; } .gc-new.go:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 @media (max-width: 760px) { .d-issues .card-head h2 { flex-wrap: wrap; row-gap: 6px; } }
+
+/* DART 동명 기업 고르기: 목록만 스크롤(팝업은 안 움직임), 버튼 줄은 아래 고정. 숨긴 고르기 칸이 팝업 높이를 늘리던 것도 막음 */
+.modal:has(> #dartPickForm) { display: flex; flex-direction: column; overflow: hidden; }
+#dartPickForm { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+#dartPickForm .dp-list { position: relative; flex: 1 1 auto; min-height: 0; max-height: none; margin: 4px 0 0; }
+#dartPickForm .dp-skip label { position: relative; }
+#dartPickForm .dp-foot { position: static; flex: none; margin: 14px 0 0; padding: 0; border-top: 0; background: none; }
