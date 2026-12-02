@@ -2066,7 +2066,8 @@ function openProjectEdit(pid) {
   let cityPick = null; // 목록에서 고른 도시 {ll, en}: 핀을 다른 곳에 놓으면 도시 칸과 자동으로 넣은 지도 이름을 비움
   const dropCity = (lat, lng) => {
     if (cityPick && cityPick.free) { cityPick = { ll: [lat, lng], en: null }; return; } // 목록에 없는 도시를 적어 두고 처음 놓는 핀
-    if (cityPick && Math.abs(lat - cityPick.ll[0]) < 0.02 && Math.abs(lng - cityPick.ll[1]) < 0.02) return;
+    // 고른 도시에서 30km 안에 놓은 핀이면 도시·지도 이름을 그대로 둠 (2026-12-02: 도시 근처를 찍으면 이름이 사라지던 것 · 30km = 여행경보 구역 판단과 같은 거리)
+    if (cityPick && cityPick.ll && Math.hypot((lat - cityPick.ll[0]) * 111, (lng - cityPick.ll[1]) * 111 * Math.cos(lat * Math.PI / 180)) <= 30) return;
     f0.city.value = ""; if (cityPick && cityPick.en && f0.site_en.value === cityPick.en) f0.site_en.value = ""; cityPick = null;
   };
   const picker = { set: (v) => pk?.set(v), country: (c, move) => pk?.country(c, move), clear: () => pk?.clear() };
@@ -2333,13 +2334,21 @@ function openCompanyForm(cid = null) {
     // 이미 등록된 업체(같은 이름 또는 같은 사업자번호)면 적는 중에 바로 알려 줌 (저장할 때도 막지만, 다 적기 전에 알 수 있게)
     const dup = bad || !name ? null : state.companies.find((x) => x.id !== cid && normName(x.name) === normName(name)) || (() => { const bz = f1.biz_no.value.replace(/\D/g, ""); return bz.length === 10 && bz !== String(c0?.biz_no || "").replace(/\D/g, "") ? bizOwner(bz, cid) : null; })(); // 번호는 새로 적었거나 바꿨을 때만 (예전부터 겹쳐 있던 업체의 수정 창에서는 알리지 않음)
     el.innerHTML = bad ? `<span class="miss">${esc(bad)}</span>`
-      : dup ? `<span class="miss">이미 등록된 업체입니다</span> <button type="button" class="btn sm" id="dupOpen">${esc(dup.name_official || dup.name)} 열기</button>`
+      : dup ? `<span class="miss">이미 등록된 업체입니다</span> <button type="button" class="btn sm" id="dupOpen">${esc(dup.name_official || dup.name)} 열기</button>${!isNew && isSuper() ? ` <button type="button" class="btn sm" id="dupMerge">이 업체로 합치기</button>` : ""}`
       : sticky && !f1.name.value.trim() ? `<span class="miss">${esc(sticky.name_official || sticky.name)}: 이미 등록된 업체입니다</span> <button type="button" class="btn sm" id="dupOpen">열기</button>`
       : official ? `뉴스 검색에는 <b>${esc(name)}</b>(으)로 찾습니다` : "";
     el.classList.toggle("hidden", !el.innerHTML);
     const tgt = dup || (sticky && !f1.name.value.trim() ? sticky : null);
     if (isNew) f1.querySelector(".actions .btn.primary").disabled = !!dup;
     if (tgt && $("#dupOpen")) $("#dupOpen").onclick = () => { closeModal(); openCompanyForm(tgt.id); };
+    // 지금 고치는 업체를 이미 있는 그 업체로 합침: 참여 사업·이슈를 옮기고 이 업체는 삭제 (삭제는 슈퍼관리자만 → 버튼도 슈퍼만)
+    if (dup && $("#dupMerge")) $("#dupMerge").onclick = async (ev) => {
+      const bt = ev.currentTarget, from = c0?.name || name, n = (c0?.engagements || []).length;
+      if (!confirm(`'${from}'을(를) '${dup.name}'(으)로 합칠까요?\n참여 사업 ${n}건과 이슈를 '${dup.name}'(으)로 옮기고 '${from}'은(는) 삭제합니다.\n되돌릴 수 없습니다.`)) return;
+      bt.disabled = true; bt.textContent = "합치는 중…";
+      try { await mergeCompanies(dup.id, [cid]); toast(`'${dup.name}'(으)로 합쳤습니다`); closeModal(); rerender(); }
+      catch (e) { console.error(e); bt.disabled = false; bt.textContent = "이 업체로 합치기"; toast("합치지 못했습니다: " + (e.code || e.message || ""), 6000); }
+    };
   };
   showNameNote();
   // 적는 동안 DART 기업 이름을 바로 보여 줌 (이름 목록만 받아서 빠름) → 고르면 그 한 곳만 상세 조회해 채움. 함수에 닿지 않으면(회사망 차단 등) 버튼 방식만
