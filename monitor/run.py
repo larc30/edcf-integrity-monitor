@@ -129,14 +129,6 @@ def update_geo() -> None:
         log.warning("수원국 정보 갱신 실패: %s", type(e).__name__)
 
 
-def _mark_daily_start() -> None:
-    """아침 실행을 시작한 때를 남김: 메일에는 이때부터 새로 잡힌 이슈만 실림 (report.build)"""
-    try:
-        store.update("meta", "status", {"daily_start_ms": int(time.time() * 1000)})
-    except Exception as e:  # 기록 실패가 스캔·메일을 막지 않게 (그러면 예전처럼 안 보낸 것 전부)
-        log.warning("아침 실행 시작 기록 실패: %s", type(e).__name__)
-
-
 def process_queue() -> int:
     """대시보드 [지금 스캔] 등이 Firestore 'requests'에 남긴 요청을 처리한다.
     회사망에서 api.github.com이 막혀도 Firebase만 되면 실행할 수 있게 하기 위함."""
@@ -161,9 +153,7 @@ def process_queue() -> int:
         linked = any(r.get("task") in ("quick", "daily") for r in scans)
         scope = "all" if everyone else ("linked+" if names else "linked") if linked else "linked"
         light = linked and not everyone and not any(r.get("task") == "daily" for r in scans)
-        full = everyone or any(r.get("task") == "daily" for r in scans)
-        if any(r.get("task") == "daily" for r in scans):
-            _mark_daily_start()  # 수원국 수집을 함께 하는 것은 아침 스캔 · 전체 업체 스캔만 (업체 화면의 [지금 스캔]은 업체만, 수원국은 수원국 화면의 [지금 스캔] = task geo)
+        full = everyone or any(r.get("task") == "daily" for r in scans)  # 수원국 수집을 함께 하는 것은 아침 스캔 · 전체 업체 스캔만 (업체 화면의 [지금 스캔]은 업체만, 수원국은 수원국 화면의 [지금 스캔] = task geo)
         last = {"s": 0.0, "stop": False}
 
         def _progress(done, total, current):
@@ -284,7 +274,6 @@ def main() -> int:
     # 아침 실행: DART 기업목록 받기(3분 남짓)와 수원국 수집은 업체 스캔과 같이 돌림 (예전에는 차례로 해서 그만큼 더 걸렸음)
     jobs = []
     if a.task == "daily":
-        _mark_daily_start()
         jobs.append((_bg(lambda: log.info("DART 기업목록 갱신: %d개", refresh_dart_master())), "DART 기업목록 갱신"))
 
     if a.task in ("daily", "scan"):

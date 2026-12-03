@@ -116,17 +116,16 @@ def build() -> tuple[str, str, list[str]]:
     """returns (subject, html, finding_ids_included)
     일일 메일 (v5, 2026-11-26): PDF 보고서와 같은 틀. 남색 머리(제목 · 날짜 · 스캔 시각 · 업체 등급 세 칸, 전날 대비)
     → 오늘 새 이슈(공식 명단 / 뉴스, 등급 색을 옅게 깐 카드) → 수원국 새 공식 경보(GDACS·WHO·USGS) → 대시보드 버튼.
-    참고 이력·30일 지난 기사는 넣지 않음. 새 이슈는 그날 아침 실행에서 잡힌 것만. 메일 프로그램 호환을 위해 표 + 줄 안 스타일만 씀."""
+    참고 이력·30일 지난 기사는 넣지 않음. 새 이슈는 아직 안 보냈고 아직 처리하지 않은 것만. 메일 프로그램 호환을 위해 표 + 줄 안 스타일만 씀."""
     now = store.now_kst()
     today = now.strftime("%Y-%m-%d")
     overview, finds, engs = load_overview()
     save_history(overview)  # 스캔 뒤 미리보기를 만들 때마다 오늘 숫자를 갱신
     meta = _meta("history", "geo", "status")
-    # 메일에는 아침 실행에서 새로 잡힌 것만 (2026-12-02 사용자: 낮에 [지금 스캔] 등으로 잡혀 이미 처리한 이슈가 다음 날 메일에 다시 실렸음)
-    # daily_start_ms = 아침 실행을 시작한 때(run._mark_daily_start). 값이 없으면(처음) 예전처럼 아직 안 보낸 것 전부
-    since = int(meta["status"].get("daily_start_ms") or 0)
-    new = [f for f in finds if not f.get("reported_at") and not f.get("auto_same") and f.get("level") in ("red", "orange", "yellow")
-           and (not since or int(f.get("first_seen_ms") or 0) >= since)]
+    # 메일에는 아직 처리하지 않은 이슈만 (2026-12-03 사용자: 낮에 [지금 스캔] 등으로 잡혀 이미 [관련 있음] 처리한 이슈가 다음 날 메일에 다시 실렸음)
+    # 낮에 잡혔지만 아직 처리 안 한 것은 다음 아침 메일에 실림 · 대시보드 '확인이 필요한 이슈'와 같은 기준(status new)
+    new = [f for f in finds if not f.get("reported_at") and not f.get("auto_same") and (f.get("status") or "new") == "new"
+           and f.get("level") in ("red", "orange", "yellow")]
     groups = grouping.group(new)  # 같은 기사·같은 사건은 한 묶음 (대표 1건), 묶음 안 기록은 모두 '보고됨' 처리
     cutoff = (now.date() - datetime.timedelta(days=30)).isoformat()
     is_recent = lambda f: f.get("source_type") != "news" or not f.get("published_at") or f["published_at"] >= cutoff
