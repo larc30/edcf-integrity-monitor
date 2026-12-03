@@ -116,16 +116,12 @@ def build() -> tuple[str, str, list[str]]:
     """returns (subject, html, finding_ids_included)
     일일 메일 (v5, 2026-11-26): PDF 보고서와 같은 틀. 남색 머리(제목 · 날짜 · 스캔 시각 · 업체 등급 세 칸, 전날 대비)
     → 오늘 새 이슈(공식 명단 / 뉴스, 등급 색을 옅게 깐 카드) → 수원국 새 공식 경보(GDACS·WHO·USGS) → 대시보드 버튼.
-    참고 이력·30일 지난 기사는 넣지 않음. 새 이슈는 아직 안 보냈고 아직 처리하지 않은 것만. 메일 프로그램 호환을 위해 표 + 줄 안 스타일만 씀."""
+    참고 이력·30일 지난 기사는 넣지 않음. 메일 프로그램 호환을 위해 표 + 줄 안 스타일만 씀."""
     now = store.now_kst()
     today = now.strftime("%Y-%m-%d")
     overview, finds, engs = load_overview()
     save_history(overview)  # 스캔 뒤 미리보기를 만들 때마다 오늘 숫자를 갱신
-    meta = _meta("history", "geo", "status")
-    # 메일에는 아직 처리하지 않은 이슈만 (2026-12-03 사용자: 낮에 [지금 스캔] 등으로 잡혀 이미 [관련 있음] 처리한 이슈가 다음 날 메일에 다시 실렸음)
-    # 낮에 잡혔지만 아직 처리 안 한 것은 다음 아침 메일에 실림 · 대시보드 '확인이 필요한 이슈'와 같은 기준(status new)
-    new = [f for f in finds if not f.get("reported_at") and not f.get("auto_same") and (f.get("status") or "new") == "new"
-           and f.get("level") in ("red", "orange", "yellow")]
+    new = [f for f in finds if not f.get("reported_at") and not f.get("auto_same") and f.get("level") in ("red", "orange", "yellow")]
     groups = grouping.group(new)  # 같은 기사·같은 사건은 한 묶음 (대표 1건), 묶음 안 기록은 모두 '보고됨' 처리
     cutoff = (now.date() - datetime.timedelta(days=30)).isoformat()
     is_recent = lambda f: f.get("source_type") != "news" or not f.get("published_at") or f["published_at"] >= cutoff
@@ -164,6 +160,7 @@ def build() -> tuple[str, str, list[str]]:
     head = " · ".join(t for t in (f"경고 {new_red}" if new_red else "", f"주의 {new_org}" if new_org else "") if t) or "새 경고·주의 없음"
     subject = f"[EDCF RADAR] {now:%m/%d} {head}"
 
+    meta = _meta("history", "geo", "status")
     # 전날 대비: meta/history 에서 오늘보다 앞선 가장 최근 날
     days = (meta["history"].get("days") or {})
     prev = next((days[d] for d in sorted(days, reverse=True) if d < today), None)
