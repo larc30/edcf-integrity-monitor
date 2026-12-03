@@ -3196,9 +3196,15 @@ async function renderUsage(reload) {
   // 오늘(한국 날짜) 금액: 모델별 토큰 × 단가 (usage.flush 의 claude_kdays)
   const aiToday = Object.entries(u.claude_kdays?.[d] || {}).reduce((n, [model, x]) => { const pr = AI_PRICE[model.replace(/_/g, ".")] || AI_PRICE[model]; return n + (pr ? ((x.in || 0) * pr[0] + (x.out || 0) * pr[1]) / 1e6 : 0); }, 0);
   const todayCalls = Object.entries(u.claude_kdays?.[d] || {}).sort((a, b) => tier(a[0]) - tier(b[0])).filter(([, x]) => x.calls).map(([model, x]) => `${/sonnet/.test(model) ? "Sonnet" : /haiku/.test(model) ? "Haiku" : model} ${num(x.calls)}회`).join(" · ");
+  // 추정 잔액 (2026-12-03 사용자: 자동 충전 대신 설정에서 추정으로 봄): 적어 둔 잔액 − 그 뒤 RADAR 가 쓴 추정 금액
+  // 쓴 금액 = claude_kdays 전체 합(모델별 토큰 × 단가). 잔액을 적을 때 그때까지의 합을 base 로 같이 저장
+  const kdayUsd = (x) => Object.entries(x || {}).reduce((n, [model, t]) => { const pr = AI_PRICE[model.replace(/_/g, ".")] || AI_PRICE[model]; return n + (pr ? ((t.in || 0) * pr[0] + (t.out || 0) * pr[1]) / 1e6 : 0); }, 0);
+  const aiAll = Object.values(u.claude_kdays || {}).reduce((n, x) => n + kdayUsd(x), 0);
+  const bal = u.claude_balance, balLeft = bal && isFinite(+bal.usd) ? +bal.usd - Math.max(0, aiAll - (+bal.base || 0)) : null;
+  const balLow = balLeft != null && balLeft < 1;
   const aiEst = aiUsd, adj = +(u.claude_adj?.[mU]?.usd || 0);
   aiUsd = Math.max(0, aiEst + adj);
-  state.usageAi = { m: mU, est: aiEst };
+  state.usageAi = { m: mU, est: aiEst, all: aiAll };
   // 실제 청구액 (검사 프로그램이 Anthropic 사용량·비용 API 로 받아 둔 값 · 조직 전체): 있으면 추정·직접 맞춘 값 대신 이 금액
   const act = u.claude_actual?.[mU], actOk = act && isFinite(+act.usd), actErr = !actOk && u.claude_actual_err;
   if (actOk) aiUsd = +act.usd;
@@ -3221,7 +3227,7 @@ async function renderUsage(reload) {
   const fsPct = Math.round((today / FS_FREE) * 100);
   // [이름, 설명(마우스를 올리면), 금액, 달러, 상태, 막대, 줄 1, 줄 2, 줄 1 강조, 실제 청구 화면]
   const rows = [
-    ["Claude AI", `기사 판정 (Haiku · 경고·주의만 Sonnet 재검토) · 이번 달은 콘솔과 같은 UTC, 오늘은 한국 날짜 · 막대는 월 3만 원 기준${aiParts.length ? " · " + aiParts.join(" · ") : ""}`, aiUsd ? won(aiUsd) : "0원", aiUsd ? `$${aiUsd.toFixed(2)}` : "", aiUsd * KRW >= WARN_KRW ? "warn" : "ok", bar(aiUsd * KRW, WARN_KRW), `오늘 ${aiToday ? `${won(aiToday)} · $${aiToday.toFixed(2)}` : "0원"}${todayCalls ? ` · ${todayCalls}` : ""}`, `이번 달 ${aiCalls || "기록 없음"}${aiNote ? ` · ${aiNote}` : ""}`, false, "https://console.anthropic.com/settings/usage", "Claude 콘솔"],
+    ["Claude AI", `기사 판정 (Haiku · 경고·주의만 Sonnet 재검토) · 이번 달은 콘솔과 같은 UTC, 오늘은 한국 날짜 · 막대는 월 3만 원 기준${aiParts.length ? " · " + aiParts.join(" · ") : ""}`, aiUsd ? won(aiUsd) : "0원", aiUsd ? `$${aiUsd.toFixed(2)}` : "", aiUsd * KRW >= WARN_KRW || balLow ? "warn" : "ok", bar(aiUsd * KRW, WARN_KRW), `오늘 ${aiToday ? `${won(aiToday)} · $${aiToday.toFixed(2)}` : "0원"}${todayCalls ? ` · ${todayCalls}` : ""}`, `이번 달 ${aiCalls || "기록 없음"}${aiNote ? ` · ${aiNote}` : ""}`, false, "https://console.anthropic.com/settings/usage", "Claude 콘솔", balLeft != null ? `잔액 약 $${Math.max(0, balLeft).toFixed(2)} · ${String(bal.at || "").slice(5, 7).replace(/^0/, "")}/${String(bal.at || "").slice(8, 10).replace(/^0/, "")} $${(+bal.usd).toFixed(2)} 기준` : "", balLow],
     ["Firebase DB", "읽기 · 하루 5만 건까지 무료 · 막대는 오늘 읽기", fsUsd ? won(fsUsd) : "0원", "", today > FS_FREE * 0.8 ? "warn" : "ok", bar(today, FS_FREE), `오늘 ${num(today)} / ${num(FS_FREE)}건${today > FS_FREE * 0.8 ? ` (${fsPct}%)` : ""}`, `이번 달 ${num(fsMonth)}건 · 화면 열기 ${num(loads)}회`, today > FS_FREE * 0.8, "https://console.firebase.google.com/project/edcf-monitor/usage", "Firebase 콘솔"],
     ["GitHub Actions", "검사 실행 · 공개 저장소 무료 (비공개면 월 2,000분 무료)", "0원", "", "ok", bar(ac.minutes || 0, 2000), `${num(ac.runs)}회 · 약 ${num(ac.minutes)}분`, "", false],
   ];
@@ -3229,7 +3235,7 @@ async function renderUsage(reload) {
   // 돈이 나가는 것(Claude)과 무료 한도를 봐야 하는 것(Firebase 읽기)만. 0원인 항목은 주의가 필요할 때만
   const shown = rows.filter(([k, , amt, , stt]) => k === "Claude AI" || k === "Firebase DB" || amt !== "0원" || stt !== "ok");
   $("#usageList").innerHTML = `<div class="ut-box"><div class="ut-sum"><span>합계</span><b>${total ? won(total) : "0원"}</b>${total ? `<small>$${total.toFixed(2)}</small>` : ""}</div><div class="ut-grid">`
-    + shown.map(([k, role, amt, usd, stt, b, l1, l2, hot, link, linkName]) => `<div class="ut ${stt}" title="${esc(role)}"><div class="ut-h"><b>${k}</b>${link ? `<a class="u-link" href="${link}" target="_blank" rel="noopener" title="실제 청구 화면">${linkName || "콘솔"} ↗</a>` : ""}</div><div class="ut-amt">${amt}${usd ? `<small>${usd}</small>` : ""}${k === "Claude AI" && fixBtn ? `<button type="button" class="ibtn u-fix" id="btnUsageFix" title="콘솔 금액으로 맞추기" aria-label="콘솔 금액으로 맞추기">${PENCIL}</button>` : ""}</div>${b}<div class="ut-d${hot ? " hot" : ""}">${esc(l1)}</div>${l2 ? `<div class="ut-d">${esc(l2)}</div>` : ""}</div>`).join("") + `</div></div>`;
+    + shown.map(([k, role, amt, usd, stt, b, l1, l2, hot, link, linkName, l3, l3hot]) => `<div class="ut ${stt}" title="${esc(role)}"><div class="ut-h"><b>${k}</b>${link ? `<a class="u-link" href="${link}" target="_blank" rel="noopener" title="실제 청구 화면">${linkName || "콘솔"} ↗</a>` : ""}</div><div class="ut-amt">${amt}${usd ? `<small>${usd}</small>` : ""}${k === "Claude AI" && fixBtn ? `<button type="button" class="ibtn u-fix" id="btnUsageFix" title="콘솔 금액 · 남은 크레딧" aria-label="콘솔 금액 · 남은 크레딧">${PENCIL}</button>` : ""}</div>${b}<div class="ut-d${hot ? " hot" : ""}">${esc(l1)}</div>${l2 ? `<div class="ut-d">${esc(l2)}</div>` : ""}${l3 ? `<div class="ut-d${l3hot ? " hot" : ""}">${esc(l3)}</div>` : ""}</div>`).join("") + `</div></div>`;
 }
 $("#btnUsage").onclick = () => renderUsage(true);
 $("#usageList").addEventListener("click", (e) => { if (e.target.closest("#btnUsageFix")) fixUsage(); });
@@ -3237,14 +3243,26 @@ $("#usageList").addEventListener("click", (e) => { if (e.target.closest("#btnUsa
 async function fixUsage() {
   if (!isSuper()) return toast("슈퍼관리자만 할 수 있습니다");
   const a = state.usageAi; if (!a) return;
-  const v = prompt("Anthropic 콘솔의 이번 달 지출(달러)을 적어 주세요. 예: 1.54", "");
-  if (v == null) return;
-  const usd = parseFloat(String(v).replace(/[^0-9.]/g, ""));
-  if (!isFinite(usd) || usd < 0 || usd > 100000) return toast("금액을 숫자로 적어 주세요");
-  try {
-    await setDoc(doc(db, "meta", "usage"), { claude_adj: { [a.m]: { usd: +(usd - a.est).toFixed(4), actual: usd, at: nowStr(), by: me() } } }, { merge: true });
-    toast("실제 금액에 맞췄습니다"); renderUsage(true);
-  } catch (e) { toast("저장하지 못했습니다: " + (e.code || e.message)); }
+  const u = state.usage || {}, b0 = u.claude_balance, a0 = u.claude_adj?.[a.m];
+  modal(`<h2>Claude 금액</h2>
+    <form class="form" id="aiFixForm"><div class="row">
+      <label>콘솔 이번 달 지출 ($)<input name="spent" inputmode="decimal" autocomplete="off" placeholder="${a0?.actual != null ? (+a0.actual).toFixed(2) : "1.54"}"></label>
+      <label>남은 크레딧 ($)<input name="bal" inputmode="decimal" autocomplete="off" placeholder="${b0?.usd != null ? (+b0.usd).toFixed(2) : "3.05"}"></label></div>
+      <div class="actions"><button class="btn primary">저장</button></div></form>`);
+  $("#aiFixForm").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const f = ev.target, num = (v) => { const t = String(v || "").replace(/[^0-9.]/g, ""); return t ? parseFloat(t) : null; };
+    const spent = num(f.spent.value), left = num(f.bal.value);
+    if (spent == null && left == null) return toast("금액을 하나 이상 적어 주세요");
+    if ([spent, left].some((x) => x != null && (!isFinite(x) || x < 0 || x > 100000))) return toast("금액을 숫자로 적어 주세요");
+    const patch = {};
+    if (spent != null) patch.claude_adj = { [a.m]: { usd: +(spent - a.est).toFixed(4), actual: spent, at: nowStr(), by: me() } };
+    if (left != null) patch.claude_balance = { usd: left, base: +(a.all || 0).toFixed(6), at: nowStr(), by: me() };
+    try {
+      await setDoc(doc(db, "meta", "usage"), patch, { merge: true });
+      closeModal(); toast("저장했습니다"); renderUsage(true);
+    } catch (e) { toast("저장하지 못했습니다: " + (e.code || e.message)); }
+  };
 }
 // [연결 확인]: 요청을 남기면 1~2분 안에 (Firebase 함수, 예비 GitHub 10분 예약) GitHub Actions 가 각 API를 실제로 불러 보고 결과를 저장
 $("#btnConnCheck").onclick = async () => {
