@@ -3311,3 +3311,7 @@ html.lite .geo-map .cn, html.lite .geo-map .cpn, html.lite .geo-map .pin-lb { tr
 
 /* 사업 관리: 단계 선택 칸. 윈도우 크롬의 기본 화살표가 넓어 '계약체결'이 잘리던 것 → 기본 화살표를 끄고 작은 화살표(글자색)로 */
 .stage-sel, .stage-sel.on { -webkit-appearance: none; appearance: none; padding-left: .55em; padding-right: 1.2em; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - .72em) 55%, calc(100% - .44em) 55%; background-size: .28em .28em, .28em .28em; background-repeat: no-repeat; }
+
+/* 요금: Claude 칸 머리줄의 [금액 맞추기] · 콘솔 링크 */
+.ut-h .u-acts { display: inline-flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.ut-h .u-fix { border: 0; background: none; padding: 0; font-family: inherit; cursor: pointer; }
