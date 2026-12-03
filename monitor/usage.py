@@ -1,6 +1,6 @@
 """유료로 바뀔 수 있는 서비스 사용량 기록 (설정 > 고급 > 사용량·요금)
 
-- Claude: 호출마다 응답의 토큰 수를 모아 두었다가 실행이 끝날 때 meta/usage 에 더함 (월별·모델별)
+- Claude: 호출마다 응답의 토큰 수를 모아 두었다가 실행이 끝날 때 meta/usage 에 더함 (월별·모델별 · 날짜는 콘솔과 같은 UTC)
 - GitHub Actions: 실행 1번 = 시간(초)·횟수 (공개 저장소는 무료, 비공개 전환 시 월 2,000분까지 무료)
 화면에서 읽는 문서는 meta/usage 하나뿐 (대시보드 읽기 1회).
 """
@@ -65,6 +65,10 @@ def flush(kind: str = "") -> None:
         from . import store
         now = store.now_kst()
         month, day = now.strftime("%Y-%m"), now.strftime("%Y-%m-%d")
+        # Claude 는 콘솔·청구와 같은 UTC 날짜로 (2026-12-03: 한국시간으로 나누니 아침 실행분이 콘솔과 다른 날·달에 잡혔음)
+        from datetime import datetime, timezone
+        utc = datetime.now(timezone.utc)
+        c_month, c_day = utc.strftime("%Y-%m"), utc.strftime("%Y-%m-%d")
         secs = int(time.time() - _t0)
         data: dict = {"actions": {month: {"runs": Increment(1), "seconds": Increment(secs), "minutes": Increment(max(1, -(-secs // 60)))}},
                       "updated_at": store.now_str()}
@@ -72,8 +76,8 @@ def flush(kind: str = "") -> None:
             data["batch"] = {month: {"reads": Increment(_reads[0])}}
             data["batch_days"] = {day: {"reads": Increment(_reads[0])}}
         if _claude:
-            data["claude"] = {month: {m.replace(".", "_"): {"in": Increment(a[0]), "out": Increment(a[1]), "calls": Increment(a[2])} for m, a in _claude.items()}}
-            data["claude_days"] = {day: {"in": Increment(sum(a[0] for a in _claude.values())), "out": Increment(sum(a[1] for a in _claude.values()))}}
+            data["claude"] = {c_month: {m.replace(".", "_"): {"in": Increment(a[0]), "out": Increment(a[1]), "calls": Increment(a[2])} for m, a in _claude.items()}}
+            data["claude_days"] = {c_day: {"in": Increment(sum(a[0] for a in _claude.values())), "out": Increment(sum(a[1] for a in _claude.values()))}}
         act = fetch_actual()
         if act and act[0] == "ok":
             from google.cloud.firestore_v1 import DELETE_FIELD
