@@ -78,6 +78,8 @@ def flush(kind: str = "") -> None:
         if _claude:
             data["claude"] = {c_month: {m.replace(".", "_"): {"in": Increment(a[0]), "out": Increment(a[1]), "calls": Increment(a[2])} for m, a in _claude.items()}}
             data["claude_days"] = {c_day: {"in": Increment(sum(a[0] for a in _claude.values())), "out": Increment(sum(a[1] for a in _claude.values()))}}
+            # 화면의 '오늘' 금액: 한국 날짜 · 모델별 (모델마다 단가가 달라서) · 2026-12-03
+            data["claude_kdays"] = {day: {m.replace(".", "_"): {"in": Increment(a[0]), "out": Increment(a[1])} for m, a in _claude.items()}}
         act = fetch_actual()
         if act and act[0] == "ok":
             from google.cloud.firestore_v1 import DELETE_FIELD
