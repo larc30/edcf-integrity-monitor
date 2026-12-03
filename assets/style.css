@@ -3314,3 +3314,4 @@ html.lite .geo-map .cn, html.lite .geo-map .cpn, html.lite .geo-map .pin-lb { tr
 
 /* 요금: Claude 금액 옆 연필(콘솔 금액으로 맞추기) */
 .ut-amt .u-fix { margin: -6px 0 -6px 8px; vertical-align: middle; position: relative; top: -2px; }
+.wk-card .wk-sub { display: inline-flex; align-items: center; height: var(--h-s); padding: 0 6px; margin: calc((var(--h-s) - 1.4em) / -2) -6px; } /* 버튼 높이 규격(28px) · 줄 높이는 그대로 */
