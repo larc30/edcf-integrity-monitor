@@ -265,11 +265,11 @@ def main() -> int:
     if a.task == "daily":
         # 자동 매일 실행(Apps Script 'daily' 트리거 또는 GitHub 예약)은 하루 한 번만 — 둘 다 돌아도 메일이 두 번 가지 않게
         auto = a.test_to.strip() == "auto" or os.getenv("GITHUB_EVENT_NAME") == "schedule"
-        # GitHub 예약(07:30)은 몇 시간씩 늦게 오기도 함: 한국시간 6~11시에 온 것만 아침 실행으로 인정
+        # GitHub 예약(07:30)은 몇 시간씩 늦게 오기도 함: 한국시간 6~10시(9:59까지)에 온 것만 아침 실행으로 인정
         # (2026-12-03: 하루 늦게 새벽 2:39에 와서 아침 실행이 되는 바람에 07시대 Apps Script daily 가 '이미 끝남'으로 건너뜀)
         hour = store.now_kst().hour
-        if os.getenv("GITHUB_EVENT_NAME") == "schedule" and not (6 <= hour < 11):
-            log.info("GitHub 예약이 아침 시간(6~11시)이 아닌 %d시에 와서 건너뜀", hour)
+        if os.getenv("GITHUB_EVENT_NAME") == "schedule" and not (6 <= hour < 10):
+            log.info("GitHub 예약이 아침 시간(6~10시)이 아닌 %d시에 와서 건너뜀", hour)
             return 0
         snap = store.db().collection("meta").document("status").get()
         last = ((snap.to_dict() or {}) if snap.exists else {}).get("last_daily_at") or ""

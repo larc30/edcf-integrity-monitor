@@ -36,7 +36,7 @@
 - 화면: GitHub Pages `index.html` + `assets/app.js`(업체·관리) · `geo.js`(수원국) · `style.css` · `firebase-config.js`. 저장소 larc30/edcf-integrity-monitor(public).
 - 데이터: Firebase Firestore(프로젝트 edcf-monitor, Blaze). 검사: GitHub Actions 가 `monitor/`(Python) 실행.
 - Firebase 함수(`functions/index.js`, asia-northeast3): `kickQueue`(requests 문서가 생기면 GitHub 의 queue 작업을 깨움 · dartlookup 은 직접 처리) · `dartFind`(화면이 직접 부르는 DART 조회, 등록 계정만) · `weeklyDart`(월 05:00 예비 기업목록 갱신).
-- 실행 길: 화면 버튼 → Firestore `requests` → kickQueue → `run.process_queue`. 예비 = monitor.yml 의 10분 예약(늦어질 수 있음). Apps Script(`tools/relay.gs`)는 `daily()` 트리거(07~08시)가 아침 실행을 맡음(GitHub 예약 22:30 UTC 는 자주 늦어 보조 · 둘 다 돌아도 `meta/status.last_daily_at` 으로 하루 한 번 · GitHub 예약은 한국시간 6~11시에 온 것만 아침 실행으로 인정: 2026-12-03 하루 늦게 새벽 2:39에 와서 Apps Script 실행을 막았음). Apps Script 의 5분 tick 은 선택(2026-11-30 사용자가 끄기로 함 · 설정 화면에서도 그 줄을 뺌).
+- 실행 길: 화면 버튼 → Firestore `requests` → kickQueue → `run.process_queue`. 예비 = monitor.yml 의 10분 예약(늦어질 수 있음). Apps Script(`tools/relay.gs`)는 `daily()` 트리거(07~08시)가 아침 실행을 맡음(GitHub 예약 22:30 UTC 는 자주 늦어 보조 · 둘 다 돌아도 `meta/status.last_daily_at` 으로 하루 한 번 · GitHub 예약은 한국시간 6~10시(9:59까지)에 온 것만 아침 실행으로 인정: 2026-12-03 하루 늦게 새벽 2:39에 와서 Apps Script 실행을 막았음). Apps Script 의 5분 tick 은 선택(2026-11-30 사용자가 끄기로 함 · 설정 화면에서도 그 줄을 뺌).
 - 데모: `index.html?demo=1`(demo/fb-*.js 가짜 Firebase + demo/data.js 가상 데이터). `&guest` 팀원, `&teamadmin` 팀 관리자. demo/mail.js 는 tools/demo 로 만듦.
 - 화면 파일을 고치면 캐시 번호를 올림: index.html 의 `style.css?v=` · `app.js?v=`, app.js 9번째 줄의 `geo.js?v=`.
 
