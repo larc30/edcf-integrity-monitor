@@ -3199,7 +3199,7 @@ async function renderUsage(reload) {
   // 실제 청구액 (검사 프로그램이 Anthropic 사용량·비용 API 로 받아 둔 값 · 조직 전체): 있으면 추정·직접 맞춘 값 대신 이 금액
   const act = u.claude_actual?.[mU], actOk = act && isFinite(+act.usd), actErr = !actOk && u.claude_actual_err;
   if (actOk) aiUsd = +act.usd;
-  const fixBtn = !actOk && isSuper(); // [금액 맞추기]는 Claude 칸 안에만 (Anthropic 금액만 맞추는 버튼이라 · 2026-12-03)
+  const fixBtn = !actOk && isSuper(); // 금액 맞추기 = Claude 금액 옆 연필 버튼 (Anthropic 금액만 맞추는 것이라 Claude 칸 안 · 링크와 모양을 다르게 · 2026-12-03)
   // Firestore: 오늘 · 이번 달 (화면 + 검사 프로그램)
   const rd = (day) => (u.web_days?.[day]?.reads || 0) + (u.batch_days?.[day]?.reads || 0);
   const today = rd(d);
@@ -3226,7 +3226,7 @@ async function renderUsage(reload) {
   // 돈이 나가는 것(Claude)과 무료 한도를 봐야 하는 것(Firebase 읽기)만. 0원인 항목은 주의가 필요할 때만
   const shown = rows.filter(([k, , amt, , stt]) => k === "Claude AI" || k === "Firebase DB" || amt !== "0원" || stt !== "ok");
   $("#usageList").innerHTML = `<div class="ut-box"><div class="ut-sum"><span>합계</span><b>${total ? won(total) : "0원"}</b>${total ? `<small>$${total.toFixed(2)}</small>` : ""}</div><div class="ut-grid">`
-    + shown.map(([k, role, amt, usd, stt, b, l1, l2, hot, link, linkName]) => `<div class="ut ${stt}" title="${esc(role)}"><div class="ut-h"><b>${k}</b>${link || (k === "Claude AI" && fixBtn) ? `<span class="u-acts">${k === "Claude AI" && fixBtn ? `<button type="button" class="u-link u-fix" id="btnUsageFix" title="Anthropic 콘솔의 이번 달 지출을 적으면 그 금액에 맞춥니다">금액 맞추기</button>` : ""}${link ? `<a class="u-link" href="${link}" target="_blank" rel="noopener" title="실제 청구 화면">${linkName || "콘솔"} ↗</a>` : ""}</span>` : ""}</div><div class="ut-amt">${amt}${usd ? `<small>${usd}</small>` : ""}</div>${b}<div class="ut-d${hot ? " hot" : ""}">${esc(l1)}</div>${l2 ? `<div class="ut-d">${esc(l2)}</div>` : ""}</div>`).join("") + `</div></div>`;
+    + shown.map(([k, role, amt, usd, stt, b, l1, l2, hot, link, linkName]) => `<div class="ut ${stt}" title="${esc(role)}"><div class="ut-h"><b>${k}</b>${link ? `<a class="u-link" href="${link}" target="_blank" rel="noopener" title="실제 청구 화면">${linkName || "콘솔"} ↗</a>` : ""}</div><div class="ut-amt">${amt}${usd ? `<small>${usd}</small>` : ""}${k === "Claude AI" && fixBtn ? `<button type="button" class="ibtn u-fix" id="btnUsageFix" title="콘솔 금액으로 맞추기" aria-label="콘솔 금액으로 맞추기">${PENCIL}</button>` : ""}</div>${b}<div class="ut-d${hot ? " hot" : ""}">${esc(l1)}</div>${l2 ? `<div class="ut-d">${esc(l2)}</div>` : ""}</div>`).join("") + `</div></div>`;
 }
 $("#btnUsage").onclick = () => renderUsage(true);
 $("#usageList").addEventListener("click", (e) => { if (e.target.closest("#btnUsageFix")) fixUsage(); });
