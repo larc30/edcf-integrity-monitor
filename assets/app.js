@@ -3195,6 +3195,7 @@ async function renderUsage(reload) {
   // 기록을 시작하기 전(2026-11-19 이전) 사용분 등 기록에 없는 금액: 슈퍼관리자가 콘솔의 실제 금액을 적으면 그 차이를 보정값으로 저장
   // 오늘(한국 날짜) 금액: 모델별 토큰 × 단가 (usage.flush 의 claude_kdays)
   const aiToday = Object.entries(u.claude_kdays?.[d] || {}).reduce((n, [model, x]) => { const pr = AI_PRICE[model.replace(/_/g, ".")] || AI_PRICE[model]; return n + (pr ? ((x.in || 0) * pr[0] + (x.out || 0) * pr[1]) / 1e6 : 0); }, 0);
+  const todayCalls = Object.entries(u.claude_kdays?.[d] || {}).sort((a, b) => tier(a[0]) - tier(b[0])).filter(([, x]) => x.calls).map(([model, x]) => `${/sonnet/.test(model) ? "Sonnet" : /haiku/.test(model) ? "Haiku" : model} ${num(x.calls)}회`).join(" · ");
   const aiEst = aiUsd, adj = +(u.claude_adj?.[mU]?.usd || 0);
   aiUsd = Math.max(0, aiEst + adj);
   state.usageAi = { m: mU, est: aiEst };
@@ -3220,7 +3221,7 @@ async function renderUsage(reload) {
   const fsPct = Math.round((today / FS_FREE) * 100);
   // [이름, 설명(마우스를 올리면), 금액, 달러, 상태, 막대, 줄 1, 줄 2, 줄 1 강조, 실제 청구 화면]
   const rows = [
-    ["Claude AI", `기사 판정 (Haiku · 경고·주의만 Sonnet 재검토) · 이번 달은 콘솔과 같은 UTC, 오늘은 한국 날짜 · 막대는 월 3만 원 기준${aiParts.length ? " · " + aiParts.join(" · ") : ""}`, aiUsd ? won(aiUsd) : "0원", aiUsd ? `$${aiUsd.toFixed(2)}` : "", aiUsd * KRW >= WARN_KRW ? "warn" : "ok", bar(aiUsd * KRW, WARN_KRW), `오늘 ${aiToday ? `${won(aiToday)} · $${aiToday.toFixed(2)}` : "0원"}`, `이번 달 ${aiCalls || "기록 없음"}${aiNote ? ` · ${aiNote}` : ""}`, false, "https://console.anthropic.com/settings/usage", "Claude 콘솔"],
+    ["Claude AI", `기사 판정 (Haiku · 경고·주의만 Sonnet 재검토) · 이번 달은 콘솔과 같은 UTC, 오늘은 한국 날짜 · 막대는 월 3만 원 기준${aiParts.length ? " · " + aiParts.join(" · ") : ""}`, aiUsd ? won(aiUsd) : "0원", aiUsd ? `$${aiUsd.toFixed(2)}` : "", aiUsd * KRW >= WARN_KRW ? "warn" : "ok", bar(aiUsd * KRW, WARN_KRW), `오늘 ${aiToday ? `${won(aiToday)} · $${aiToday.toFixed(2)}` : "0원"}${todayCalls ? ` · ${todayCalls}` : ""}`, `이번 달 ${aiCalls || "기록 없음"}${aiNote ? ` · ${aiNote}` : ""}`, false, "https://console.anthropic.com/settings/usage", "Claude 콘솔"],
     ["Firebase DB", "읽기 · 하루 5만 건까지 무료 · 막대는 오늘 읽기", fsUsd ? won(fsUsd) : "0원", "", today > FS_FREE * 0.8 ? "warn" : "ok", bar(today, FS_FREE), `오늘 ${num(today)} / ${num(FS_FREE)}건${today > FS_FREE * 0.8 ? ` (${fsPct}%)` : ""}`, `이번 달 ${num(fsMonth)}건 · 화면 열기 ${num(loads)}회`, today > FS_FREE * 0.8, "https://console.firebase.google.com/project/edcf-monitor/usage", "Firebase 콘솔"],
     ["GitHub Actions", "검사 실행 · 공개 저장소 무료 (비공개면 월 2,000분 무료)", "0원", "", "ok", bar(ac.minutes || 0, 2000), `${num(ac.runs)}회 · 약 ${num(ac.minutes)}분`, "", false],
   ];
