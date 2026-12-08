@@ -17,4 +17,10 @@ PDF 매뉴얼
 1. `mkdir -p tools/manual/vid && node tools/manual/video.js` → `vid/raw.mp4`(화면 녹화) + `vid/cap.ass`(자막). 시나리오와 자막 문구는 video.js 에
 2. `tools/manual/burn.sh vid/raw.mp4 vid/cap.ass vid/out.mp4` → 1920×1080, 아래 자막 띠
 
+음성(선택 · Google Cloud Text-to-Speech, 키는 작업 환경의 네트워크 시크릿: 호스트 texttospeech.googleapis.com · 헤더 X-Goog-Api-Key)
+1. 녹화 전에 `python3 tools/manual/voice.py make` → 자막을 읽기용 문장으로 바꿔 `vid/voice/` 에 문장별 음성, `vid/voice.json` 에 길이. 읽는 법(EXIMIIS · DART 등)과 목소리 · 빠르기는 voice.py 위쪽에
+2. `PACE=calib node tools/manual/video.js` 로 한 번 먼저 찍음 → `vid/pace.json`(문장마다 장면 속도를 음성 길이에 맞추는 배율). 자막이나 장면을 고쳤으면 다시
+3. `node tools/manual/video.js` 는 voice.json 이 있으면 한 문장이 끝난 뒤 1초 쉬고 다음 장면으로 넘어감(음성 없이 찍으려면 `VOICE=0`)
+4. burn.sh 뒤에 `python3 tools/manual/voice.py mix` → `vid/out_voice.mp4` (자막 시각에 맞춰 음성을 얹음 · 크기는 전체에 같은 배율 하나만, 누르기나 자동 크기 맞춤은 목소리가 깨져 들려서 안 씀)
+
 만든 중간 파일(fig · vid · manual.html · manual.pdf)은 저장소에 넣지 않습니다. 완성본은 저장소 맨 위 manual/ 에 edcf-radar-manual.pdf · edcf-radar-video.mp4 로 바꿔 넣습니다(계정 메뉴의 [사용 매뉴얼]이 이 파일을 엶).

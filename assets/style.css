@@ -3315,3 +3315,28 @@ html.lite .geo-map .cn, html.lite .geo-map .cpn, html.lite .geo-map .pin-lb { tr
 /* 요금: Claude 금액 옆 연필(콘솔 금액으로 맞추기) */
 .ut-amt .u-fix { margin: -6px 0 -6px 8px; vertical-align: middle; position: relative; top: -2px; }
 .wk-card .wk-sub { display: inline-flex; align-items: center; height: var(--h-s); padding: 0 6px; margin: calc((var(--h-s) - 1.4em) / -2) -6px; } /* 버튼 높이 규격(28px) · 줄 높이는 그대로 */
+
+/* ===== 아이패드 점검 (2026-12-08): 가로 1180px · 세로 820px ===== */
+.alert-chip .ac-w { margin-left: .28em; }
+@media (min-width: 1101px) and (max-width: 1279px) {
+  /* 제목 줄: 조작 버튼이 아랫줄 왼쪽으로 떨어지던 것 → 스캔 시각을 제목 아래로, 버튼은 오른쪽 한 줄(두 화면 같게) */
+  .d-title { flex-wrap: nowrap; }
+  .d-title .d-titles { flex: 0 1 auto; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .d-title .d-ctrl { flex: none; }
+  /* 나라 줄: '새 사건 N'이 잘리던 것 → 새 사건이 있는 줄의 여행경보 칩은 단계만 */
+  .gc-h:has(.gc-new) .alert-chip .ac-w { display: none; }
+  .gc-h .gc-new { justify-content: flex-start; }
+}
+@media (min-width: 761px) and (max-width: 1240px) {
+  /* 사업 관리 목록: 펼친 칸에서 업체명이 두세 글자마다 끊기던 것 → 역할 칸을 위아래로 */
+  .pj-list .pbox-body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 761px) and (max-width: 1200px) {
+  /* 사업 관리 목록: 역할별 수와 등급 수가 겹치던 것 */
+  .pl-row { grid-template-columns: 1.75rem minmax(0, 1fr) 6em 18.2em 7.5em; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  /* 세로로 든 태블릿: 왼쪽 칸의 카드를 한 줄에 나란히 */
+  .d-risk { flex-direction: row; align-items: stretch; }
+  .d-risk > .card { flex: 1 1 0; min-width: 0; }
+}

@@ -145,7 +145,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - 메일 제목 '[EDCF RADAR] MM/DD 경고 N · 주의 N'. 같은 업체의 뉴스를 7일 안에 이미 보냈으면 생략(등급이 오르면 보냄). 자동 처리(auto_same)는 뺌. 전날 대비 숫자는 범위가 10% 넘게 달라진 날에는 안 붙임. 설정 > 메일 [미리보기 · 보내기].
 - PDF 보고서: ① 경고·주의 업체(업체마다 한 줄) ② 경고·주의 업체가 있는 사업(수원국 리스크 칸 포함). 기사 목록은 '자세한 목록 포함'에서만.
 - 업체별 HWPX 보고서(app.js companyHwpx, 양식 틀 assets/hwpx-company.json ← tools/build_hwpx.py): 재무현황·캡처 그림은 안 채움, 캡처 자리는 조회 결과를 글로. 한글에서 열리는지는 사용자 확인.
-- 사용 매뉴얼: manual/ 의 PDF·동영상(가상 데이터), 만드는 스크립트 tools/manual/. 화면이 크게 바뀌면 다시 만듦.
+- 사용 매뉴얼: manual/ 의 PDF·동영상(가상 데이터), 만드는 스크립트 tools/manual/. 화면이 크게 바뀌면 다시 만듦. 동영상은 음성 포함(2026-12-08 · 순서는 tools/manual/README.md '음성' · 사용자가 정한 것: 문장 사이를 같은 템포로, 음성에 누르기·자동 크기 맞춤 안 씀).
 
 ## 같은 기준을 두 곳에서 유지
 - TOPIC_QUERIES: monitor/scanner.py ↔ assets/app.js
@@ -179,7 +179,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 2. 캡처를 직접 보고 사용자가 늘 보는 것을 확인: 글자 크기 · 얼라인(왼쪽 끝·오른쪽 끝·가운데) · 줄 맞춤(같은 줄의 높이·기준선) · 중복 콘텐츠(같은 말이 두 곳에) · 레이아웃(두 대시보드가 같은 틀) · 밸런스(칸 높이·여백·빈 곳) · 규격 · 화면에 설명 문구가 붙지 않았는지.
 3. 업체 화면과 수원국 화면에서 같은 부품(등급 칸 · 범위 버튼 · 카드 제목 · 필터 묶음 · ✓/✕ 버튼)이 같은 모양·크기인지 나란히 비교.
 4. '전체'라고 하면 `node tools/uicheck/audit.js http://localhost:8765 <캡처 폴더>`도 돌림(화면·팝업·오른쪽 창 27곳, `THEME=light` 를 붙이면 밝은 화면). '규격에서 벗어난 묶음 0개'가 기준.
-4-1. '전체'일 때는 휴대폰도: `node tools/uicheck/mobile.js http://localhost:8765 <캡처 폴더>`(33곳 · `THEME=light`). '어긋난 묶음 0개'가 기준이고, 캡처도 직접 봄(도구는 넘침·가림만 잡음).
+4-1. '전체'일 때는 휴대폰도: `node tools/uicheck/mobile.js http://localhost:8765 <캡처 폴더>`(33곳 · `THEME=light`). '어긋난 묶음 0개'가 기준이고, 캡처도 직접 봄(도구는 넘침·가림만 잡음). 아이패드는 같은 도구에 `DEVICE='iPad Air 11 landscape'`(가로 1180×748) · `DEVICE='iPad Air 11'`(세로 820×1106)를 붙임(2026-12-08 시연용 점검 · 가로는 PC 틀, 세로는 한 줄 틀에 왼쪽 카드만 나란히 · 작은 버튼 .co-iss·.kx 는 알고 있는 것).
 5. 고친 뒤 도구를 다시 돌려 0개와 화면 오류 없음을 확인. 지워진 스타일 줄이 없는지, 손대지 않은 관리 화면·팝업이 그대로인지(`tools/uicheck/screens.js` + `compare.py`)도 같이 봄. 정해 둔 예외(등급 숫자 36px · i 표시 11px · 핀 번호)는 도구에 들어 있음. 새 예외는 도구에 넣고 이 절에 적음.
 
 ## 테스트
