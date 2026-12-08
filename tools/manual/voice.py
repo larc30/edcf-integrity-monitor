@@ -21,7 +21,7 @@ WHOLE = {
     '창은 오른쪽 위': '창은 오른쪽 위 엑스 버튼으로 닫습니다.',
 }
 WORDS = [('제재 · 수사', '제재와 수사'), ('경고 · 주의 업체', '경고와 주의 업체'), ('계정 · 권한', '계정과 권한'), ('[미리보기 · 보내기]', '미리보기와 보내기'), ('[관련 있음] · [관련 없음]', '관련 있음과 관련 없음'),
-         ('EXIMIIS', '엑심이스'), ('MDB', '엠디비'), ('DART 에서', '다트에서'), ('DART', '다트'), ('PDF 로', '피디에프로'), ('PDF', '피디에프'), ('AI가', '에이아이가'),
+         ('EXIMIIS', '엑시미즈'), ('MDB', '엠디비'), ('DART 에서', '다트에서'), ('DART', '다트'), ('PDF 로', '피디에프로'), ('PDF', '피디에프'), ('AI가', '에이아이가'),
          ('500km', '오백 킬로미터'), (' (관리자 계정)', ''), (' (관리자)', ''), (' · ', ', '), ('[', ''), (']', '')]
 
 
@@ -53,17 +53,18 @@ def samples(f):
 
 def make():
     os.makedirs(os.path.join(VID, 'voice'), exist_ok=True)
-    old = {}
-    try: old = {x['read']: x for x in json.load(open(os.path.join(VID, 'voice.json')))['all']}
+    old = {}  # 이미 만든 문장은 번호가 바뀌어도 그대로 씀(다시 만들면 길이 · 억양이 조금 달라짐)
+    try:
+        for x in json.load(open(os.path.join(VID, 'voice.json')))['all']:
+            if x.get('voice') == VOICE and x.get('rate') == RATE: old[x['read']] = open(os.path.join(VID, 'voice', x['file']), 'rb').read()
     except Exception: pass
     out, chars = [], 0
     items = [('cap', c) for c in captions()] + [(k, None) for k in MARKS]
     for i, (kind, cap) in enumerate(items):
         read = read_text(cap) if kind == 'cap' else MARKS[kind]
         f = os.path.join(VID, 'voice', f'{i:02d}.wav' if kind == 'cap' else f'{kind}.wav')
-        keep = old.get(read)
-        if not (keep and keep.get('voice') == VOICE and keep.get('rate') == RATE and keep['file'] == os.path.basename(f) and os.path.exists(f)):
-            synth(read, f); chars += len(read)  # 같은 문장은 다시 만들지 않음(만들 때마다 길이가 조금 달라짐)
+        if read in old: open(f, 'wb').write(old[read])
+        else: synth(read, f); chars += len(read)
         out.append({'kind': kind, 'text': cap, 'read': read, 'file': os.path.basename(f), 'dur': round(len(samples(f)) / SR, 3), 'voice': VOICE, 'rate': RATE})
     json.dump({'voice': VOICE, 'rate': RATE, 'caps': [x for x in out if x['kind'] == 'cap'], 'marks': {x['kind']: x for x in out if x['kind'] != 'cap'}, 'all': out},
               open(os.path.join(VID, 'voice.json'), 'w'), ensure_ascii=False, indent=1)

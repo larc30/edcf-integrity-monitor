@@ -84,7 +84,9 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   });
   await step('보고서', async () => {
     await v.cap('[보고서]는 지금 상태를 PDF 로 만듭니다.\n범위와 기간을 고르면 미리보기가 바로 바뀝니다.');
-    await v.wait(600); await v.click('#btnReport', { after: 2600 }); await v.click('#rpForm input[type=checkbox]', { nth: 0, after: 2200 }); await v.move('#modal .btn.primary'); await v.wait(1500);
+    await v.wait(600); await v.click('#btnReport', { after: 2600 }); await v.click('#rpForm input[type=checkbox]', { nth: 0, after: 2200 });
+    await v.cap('[PDF로 저장]을 누르면 인쇄 창에서 PDF 로 저장합니다.');
+    await v.move('#modal .btn.primary'); await v.wait(1500);
     await closeModal();
   });
 
@@ -108,7 +110,9 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   });
   await step('등급별 나라', async () => {
     await v.cap('등급을 누르면 그 등급의 나라와 이유를 볼 수 있습니다.');
-    await v.click('#gboard .rk.orange', { after: 2600 }); await v.move('#drawerBody [data-glc]', { nth: 1, fx: .4 }); await v.wait(1500);
+    await v.click('#gboard .rk.orange', { after: 2600 });
+    await v.cap('나라 카드를 누르면 창이 닫히고 지도가 그 나라로 이동합니다.');
+    await v.move('#drawerBody [data-glc]', { nth: 1, fx: .4 }); await v.wait(1500);
     await v.click('#drawerBody [data-glc]', { nth: 1, fx: .4, after: 3200 }); await v.click('#mapAll', { after: 2200 });
   });
   await step('이벤트', async () => {
@@ -141,7 +145,9 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.move('#ceP'); await v.wait(500); await p.selectOption('#ceP', { index: 1 }); await v.wait(800);
     await v.move('#ceR'); await v.wait(400); await p.selectOption('#ceR', { index: 2 }); await v.wait(800);
     await v.move('#ceS'); await v.wait(400); await p.selectOption('#ceS', { index: 1 }); await v.wait(800);
-    await v.click('#ceAdd', { after: 2000 });
+    await v.click('#ceAdd', { after: 1200 });
+    await v.cap('아래 [추가]를 눌러야 업체와 연결이 저장됩니다.');
+    await v.move('#modal .btn.primary'); await v.wait(1200);
     await closeModal(); await v.wait(600);
     await v.cap('업체명을 누르면 같은 창에서 정보를 고칩니다.');
     await v.click('#coTable .co-name', { nth: 1, after: 2800 }); await closeModal();
@@ -157,9 +163,11 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.moveXY(zone.x + zone.width / 2, zone.y + zone.height / 2, 1500); await v.wait(500); await p.mouse.up(); await v.wait(2400);
     await v.cap('단계(계약체결 · 우선협상 · 입찰중)를 고르고,\n휴지통으로 사업에서 뺄 수 있습니다.');
     await v.move('#projBoard .pbox .stage-sel', { nth: 0 }); await v.wait(1500); await v.move('#projBoard .pbox .corow .ibtn.del', { nth: 0 }); await v.wait(1500);
-    await v.cap('사업명 옆 연필을 누르면 사업 수정 창이 열립니다.\n수원국 · 사업명 · 담당을 적고, 지도에서 사업지를 지정합니다.');
+    await v.cap('사업명 옆 연필을 누르면 사업 수정 창이 열립니다.');
     await v.move('#projBoard .pbox .pl-edit', { nth: 0 }); await v.wait(900); await v.click('#projBoard .pbox .pl-edit', { nth: 0, after: 2800 });
+    await v.cap('수원국 · 사업명 · 담당을 적고, 사업지 도시를 고릅니다.');
     await v.move('#pjEditForm [name=country]'); await v.wait(600); await v.move('#pjEditForm [name=name]'); await v.wait(600); await v.move('#pjEditForm [name=city]'); await v.wait(600);
+    await v.cap('지도를 직접 누르면 그 자리에 사업지 핀이 찍힙니다.');
     await v.click('#modal .leaflet-container', { fx: .49, fy: .53, after: 2200 });
     await closeModal();
   });
@@ -173,9 +181,12 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.click('#btnAdmin', { after: 3600 });
   });
   await step('계정 메뉴', async () => {
-    await v.cap('계정 메뉴에서 글자 크기와 화면 밝기를 바꿀 수 있습니다.');
+    await v.cap('계정 메뉴에서 글자 크기를 바꿀 수 있습니다.');
     await v.click('#acct summary', { after: 1000 }); await v.click('#fontUp', { after: 1100 }); await v.click('#fontDown', { after: 900 });
-    await v.click('#btnTheme', { after: 2200 }); await v.click('#btnTheme', { after: 1200 }); await v.click('#acct summary', { after: 800 });
+    await v.cap('[밝게 바꾸기]를 누르면 밝은 화면으로 바뀝니다.');
+    await v.click('#btnTheme', { after: 2200 }); await v.click('#btnTheme', { after: 1200 });
+    await v.cap('사용 매뉴얼과 이 동영상도 여기서 다시 볼 수 있습니다.');
+    await v.move('#manualRow .font-ctl'); await v.wait(1400); await v.click('#acct summary', { after: 800 });
   });
   await v.cap(''); v.mark('outro'); await v.card('EDCF RADAR', '감사합니다', '자세한 내용은 사용 매뉴얼(PDF)을 참고하세요', vms('outro', 3000));
   const r = await v.stop();
