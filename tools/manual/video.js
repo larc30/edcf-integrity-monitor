@@ -32,7 +32,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.click('#drawerBody .rl-row', { after: 1800 });
     await v.move('#dFeed .item', { fx: .3 }); await v.wait(1200); await v.move('.d-info'); await v.wait(1100); await v.move('#drawerBody .ck-grid'); await v.wait(1500);
     await v.cap('창은 오른쪽 위 X 로 닫습니다.');
-    await closeDrawer(); await v.wait(900);
+    await closeDrawer();
   });
   await step('레이더', async () => {
     await v.cap('레이더의 점은 경고 · 주의 업체입니다.\n마우스를 올리면 이름이 보이고, 누르면 업체 상세가 열립니다.');
@@ -69,11 +69,11 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.scrollTo(await p.evaluate(() => document.querySelector('.issue-foot').getBoundingClientRect().top + scrollY - 500), 700);
     await v.click('#doneWrap summary', { after: 1500 }); await v.click('#doneWrap [data-act="new"]', { after: 2200 });
     await v.cap('헷갈릴 때는 공통 [판단 가이드]를 참고합니다.');
-    await v.scrollToSel('#issuesCard', 96, 600); await v.click('#btnGuide', { after: 3600 }); await closeModal();
+    await v.scrollToSel('#issuesCard', 96, 600); await v.click('#btnGuide', { after: 2400 }); await closeModal();
   });
   await step('검색', async () => {
-    await v.scrollTo(0, 800);
     await v.cap('위쪽 검색창에서 업체명이나 사업자번호로 바로 찾을 수 있습니다.');
+    await v.scrollTo(0, 700);
     await v.click('#coFind', { after: 400 }); await v.type('도레'); await v.wait(1200); await v.click('#coFindSug > button', { nth: 0, after: 2400 }); await closeDrawer();
   });
   await step('스캔', async () => {
@@ -87,12 +87,11 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.wait(600); await v.click('#btnReport', { after: 2600 }); await v.click('#rpForm input[type=checkbox]', { nth: 0, after: 2200 });
     await v.cap('[PDF로 저장]을 누르면 인쇄 창에서 PDF 로 저장합니다.');
     await v.move('#modal .btn.primary'); await v.wait(1500);
-    await closeModal();
   });
 
   // ─────────────── 2. 수원국 리스크 화면
-  // 장 카드가 가린 동안 수원국 화면을 미리 열어 둠(지도를 받는 시간이 빈 화면으로 보이지 않게)
-  await v.card('2', '수원국 리스크', '사업지 주변의 여행경보 · 재해 · 분쟁', 3200, { during: () => p.evaluate(() => document.querySelector('#modeSwitch [data-view="geo"]').click()) });
+  // 장 카드가 가린 동안 보고서 창을 닫고 수원국 화면을 미리 열어 둠(창을 닫고 지도를 받는 시간이 빈 시간으로 보이지 않게)
+  await v.card('2', '수원국 리스크', '사업지 주변의 여행경보 · 재해 · 분쟁', 2900, { during: () => p.evaluate(() => { document.querySelector('#modalClose').click(); document.querySelector('#modeSwitch [data-view="geo"]').click(); }) });
   v.setChapter('2  수원국 리스크');
   await step('수원국 개요', async () => {
     await v.cap('수원국 리스크 화면입니다.\n사업지 주변의 여행경보 · 재해 · 분쟁 · 감염병을 지도로 봅니다.');
@@ -136,7 +135,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await p.fill('#poolSearch', ''); await p.dispatchEvent('#poolSearch', 'input'); await v.wait(700);
     // DART 조회 흉내: 지어낸 기업 세 곳(실제 DART 자료 아님). 화면 점검용 가짜 응답 자리(app.js __dartRows · __dartMock)를 씀
     await p.evaluate(() => {
-      window.__dartRows = [['00990001', '가람솔엔지니어링', 'Garamsol Engineering Co., Ltd.', ''], ['00990002', '가람솔이앤씨', 'Garamsol E&C Co., Ltd.', ''], ['00990003', '가람솔건설산업', 'Garamsol Construction Industry Co., Ltd.', '']];
+      window.__dartRows = [['00990001', '가람솔엔지니어링', 'Garamsol Engineering Co., Ltd.', ''], ['00990002', '가람솔종합건설산업', 'Garamsol General Construction Co., Ltd.', ''], ['00990003', '가람솔테크놀로지스', 'Garamsol Technologies Co., Ltd.', '']];
       window.__dartMock = (d) => new Promise((res) => setTimeout(() => res(d.code === '00990001' ? { corp_code: '00990001', name: '가람솔엔지니어링', name_en: 'Garamsol Engineering Co., Ltd.', ceo: '한가람', biz_no: '7318624959', category: '엔지니어링·설계·감리', listed: false } : {}), 1000));
     });
     await v.cap('[+ 업체 추가]에서는 업체명만 적으면\nDART 에 등록된 기업이 후보로 나옵니다.');
@@ -144,8 +143,8 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.click('#coForm [name=name]', { after: 300, keep: true }); await v.type('가람솔', 220); await v.pause(1500);
     await v.move('#coSug [data-di]', { nth: 0, fx: .3 }); await v.pause(900); await v.click('#coSug [data-di]', { nth: 0, fx: .3, after: 900 });
     await v.cap('[DART 검색]을 누르면 사업자등록번호 · 대표자 · 영문명 · 업종을\nDART 에서 가져와 채웁니다.');
-    await v.move('#dlBtn'); await v.pause(900); await v.click('#dlBtn', { after: 2200, keep: true });
-    await v.move('#coForm [name=biz_no]'); await v.wait(1100); await v.move('#coForm [name=ceo]'); await v.wait(1000); await v.move('#coForm [name=name_en]'); await v.wait(1000); await v.move('#coForm [name=category]'); await v.wait(1100);
+    await v.click('#dlBtn', { before: 500, after: 1900, keep: true });
+    await v.move('#coForm [name=biz_no]'); await v.wait(900); await v.move('#coForm [name=ceo]'); await v.wait(800); await v.move('#coForm [name=name_en]'); await v.wait(900);
     await v.cap('참여 사업은 사업 · 역할 · 단계를 고르고 + 를 눌러 연결합니다.');
     await v.move('#ceP'); await v.wait(500); await p.selectOption('#ceP', { index: 1 }); await v.wait(800);
     await v.move('#ceR'); await v.wait(400); await p.selectOption('#ceR', { index: 2 }); await v.wait(800);
@@ -157,12 +156,11 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.cap('업체명을 누르면 같은 창에서 정보를 고칩니다.');
     await v.click('#coTable .co-name', { nth: 1, after: 2800 }); await closeModal();
     await v.cap('[도구]에는 일괄 등록과 DART 일괄 조회가 있습니다.');
-    await v.click('#coToolMenu summary', { after: 2400 }); await v.hold(); await v.click('#coToolMenu summary', { after: 600 });
+    await v.click('#coToolMenu summary', { after: 2400 }); await v.hold(); await p.evaluate(() => document.querySelector('#coToolMenu').removeAttribute('open'));
   });
   await step('사업 관리', async () => {
-    await v.click('#tabs [data-view="projects"]', { after: 1800 });
     await v.cap('사업 관리입니다. 왼쪽 업체를 끌어\n사업의 역할 칸에 놓으면 연결됩니다.');
-    await v.wait(1500);
+    await v.click('#tabs [data-view="projects"]', { after: 1500 }); await v.wait(900);
     const src = await v.box('#sideList .side-co', 12); const zone = await v.box('#projBoard .pbox .dropzone', 0);
     await v.moveXY(src.x + 50, src.y + src.height / 2, 800); await v.wait(500); await p.mouse.down(); await v.wait(200);
     await v.moveXY(zone.x + zone.width / 2, zone.y + zone.height / 2, 1500); await v.wait(500); await p.mouse.up(); await v.wait(2400);
@@ -177,8 +175,8 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await closeModal();
   });
   await step('설정', async () => {
-    await v.click('#tabs [data-view="settings"]', { after: 1800 });
     await v.cap('설정에서는 리스크 키워드, 계정 · 권한,\n메일 받는 사람을 관리합니다.');
+    await v.click('#tabs [data-view="settings"]', { after: 1300 });
     await v.move('#kwForm'); await v.wait(1400); await v.move('#accForm'); await v.wait(1400); await v.move('#rcForm'); await v.wait(1400);
     await v.cap('[미리보기 · 보내기]에서 오늘 메일을 확인하고\n테스트로 보낼 수 있습니다.');
     await v.click('#btnPreview', { after: 3600 }); await closeModal();
@@ -187,7 +185,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   });
   await step('계정 메뉴', async () => {
     await v.cap('계정 메뉴에서 글자 크기를 바꿀 수 있습니다.');
-    await v.click('#acct summary', { after: 1000 }); await v.click('#fontUp', { after: 1100 }); await v.click('#fontDown', { after: 900 });
+    await v.click('#acct summary', { after: 700 }); await v.click('#fontUp', { after: 900 }); await v.click('#fontDown', { after: 700 });
     await v.cap('[밝게 바꾸기]를 누르면 밝은 화면으로 바뀝니다.');
     await v.click('#btnTheme', { after: 2200 }); await v.hold(); await v.click('#btnTheme', { after: 1200 });
     await v.cap('사용 매뉴얼과 이 동영상도 여기서 다시 볼 수 있습니다.');
