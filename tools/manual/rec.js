@@ -34,7 +34,7 @@ async function start(outRaw, first, voice) { // first = [머리말, 제목, 덧�
   const GAP = 0.45; let vi = 0;
   const hold = async () => { const c = caps[caps.length - 1]; if (!voice || !c || !c.vd || c.end != null) return; const left = c.start + 0.15 + c.vd + GAP - now(); if (left > 0) await p.waitForTimeout(left * 1000); };
   const api = {
-    p, now, caps, marks, voice,
+    p, now, caps, marks, voice, hold, // hold: 지금 문장을 다 읽을 때까지 기다림(창을 닫기 전에)
     mark(key) { marks.push({ key, t: now() }); },
     wait: (ms) => p.waitForTimeout(ms),
     // 자막: 다음 자막이 나올 때까지 보임

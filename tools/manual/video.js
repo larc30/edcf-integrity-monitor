@@ -7,8 +7,8 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
 (async () => {
   const v = await start('vid/raw.mp4', ['EDCF RADAR', '사용 안내', '업체 · 수원국 리스크 모니터링  |  화면 예시는 가상 데이터입니다'], voice); const p = v.p; const fails = [];
   const step = async (name, fn) => { try { await fn(); } catch (e) { fails.push(name + ': ' + String(e.message).split('\n')[0]); } };
-  const closeDrawer = async () => { await v.click('#drawerClose', { after: 500 }); };
-  const closeModal = async () => { await v.click('#modalClose', { after: 500 }); };
+  const closeDrawer = async () => { await v.hold(); await v.click('#drawerClose', { after: 500 }); }; // 말이 끝난 뒤에 닫음
+  const closeModal = async () => { await v.hold(); await v.click('#modalClose', { after: 500 }); };
   const READ = 3400; // 자막 한 줄을 읽는 시간
 
   await v.wait(500); v.mark('intro'); await v.cardOff(vms('intro', 3400) - 500); // 제목 카드는 녹화 시작 전에 이미 떠 있음
@@ -152,7 +152,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.cap('업체명을 누르면 같은 창에서 정보를 고칩니다.');
     await v.click('#coTable .co-name', { nth: 1, after: 2800 }); await closeModal();
     await v.cap('[도구]에는 일괄 등록과 DART 일괄 조회가 있습니다.');
-    await v.click('#coToolMenu summary', { after: 2400 }); await v.click('#coToolMenu summary', { after: 600 });
+    await v.click('#coToolMenu summary', { after: 2400 }); await v.hold(); await v.click('#coToolMenu summary', { after: 600 });
   });
   await step('사업 관리', async () => {
     await v.click('#tabs [data-view="projects"]', { after: 1800 });
@@ -184,9 +184,9 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.cap('계정 메뉴에서 글자 크기를 바꿀 수 있습니다.');
     await v.click('#acct summary', { after: 1000 }); await v.click('#fontUp', { after: 1100 }); await v.click('#fontDown', { after: 900 });
     await v.cap('[밝게 바꾸기]를 누르면 밝은 화면으로 바뀝니다.');
-    await v.click('#btnTheme', { after: 2200 }); await v.click('#btnTheme', { after: 1200 });
+    await v.click('#btnTheme', { after: 2200 }); await v.hold(); await v.click('#btnTheme', { after: 1200 });
     await v.cap('사용 매뉴얼과 이 동영상도 여기서 다시 볼 수 있습니다.');
-    await v.move('#manualRow .font-ctl'); await v.wait(1400); await v.click('#acct summary', { after: 800 });
+    await v.move('#manualRow .font-ctl'); await v.wait(1400); await v.hold(); await v.click('#acct summary', { after: 800 });
   });
   await v.cap(''); v.mark('outro'); await v.card('EDCF RADAR', '감사합니다', '자세한 내용은 사용 매뉴얼(PDF)을 참고하세요', vms('outro', 3000));
   const r = await v.stop();
