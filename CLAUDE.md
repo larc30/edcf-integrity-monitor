@@ -145,7 +145,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - 메일 제목 '[EDCF RADAR] MM/DD 경고 N · 주의 N'. 같은 업체의 뉴스를 7일 안에 이미 보냈으면 생략(등급이 오르면 보냄). 자동 처리(auto_same)는 뺌. 전날 대비 숫자는 범위가 10% 넘게 달라진 날에는 안 붙임. 설정 > 메일 [미리보기 · 보내기].
 - PDF 보고서: ① 경고·주의 업체(업체마다 한 줄) ② 경고·주의 업체가 있는 사업(수원국 리스크 칸 포함). 기사 목록은 '자세한 목록 포함'에서만.
 - 업체별 HWPX 보고서(app.js companyHwpx, 양식 틀 assets/hwpx-company.json ← tools/build_hwpx.py): 재무현황·캡처 그림은 안 채움, 캡처 자리는 조회 결과를 글로. 한글에서 열리는지는 사용자 확인.
-- 사용 매뉴얼: manual/ 의 PDF·동영상(가상 데이터), 만드는 스크립트 tools/manual/. 화면이 크게 바뀌면 다시 만듦.
+- 사용 매뉴얼: manual/ 의 PDF·동영상(가상 데이터), 만드는 스크립트 tools/manual/. 화면이 크게 바뀌면 다시 만듦. 동영상은 음성 포함(2026-12-08 · 순서는 tools/manual/README.md '음성' · 사용자가 정한 것: 문장 사이를 같은 템포로, 음성에 누르기·자동 크기 맞춤 안 씀).
 
 ## 같은 기준을 두 곳에서 유지
 - TOPIC_QUERIES: monitor/scanner.py ↔ assets/app.js
