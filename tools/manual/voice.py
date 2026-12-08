@@ -103,11 +103,11 @@ def mix():
     over.sort()
     bad = [(round(a[1] - b[0], 2), a[2]) for a, b in zip(over, over[1:]) if a[1] > b[0] - 0.05]
     with wave.open(os.path.join(VID, 'voice.wav'), 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(buf.tobytes())
-    # 크기는 전체에 같은 배율 하나만(문장마다 크기가 출렁이지 않게): 평균 -17 LUFS 를 목표로 하되 가장 큰 소리가 -2dB 를 넘지 않게
+    # 크기는 전체에 같은 배율 하나만(문장마다 크기가 출렁이지 않게): 평균 -17 LUFS. 그래서 -2dB 를 넘는 몇 군데만 부드럽게 눌러 줌(잘라 내지 않음)
     m = subprocess.run(['ffmpeg', '-hide_banner', '-i', os.path.join(VID, 'voice.wav'), '-af', 'loudnorm=print_format=json', '-f', 'null', '-'], capture_output=True, text=True).stderr
-    j = json.loads(m[m.rindex('{'):m.rindex('}') + 1]); gain = round(min(-17 - float(j['input_i']), -2 - float(j['input_tp'])), 2)
+    j = json.loads(m[m.rindex('{'):m.rindex('}') + 1]); gain = round(-17 - float(j['input_i']), 2)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', os.path.join(VID, 'out.mp4'), '-i', os.path.join(VID, 'voice.wav'), '-map', '0:v', '-map', '1:a',
-                    '-c:v', 'copy', '-af', f'volume={gain}dB,aresample=48000:resampler=soxr', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', os.path.join(VID, 'out_voice.mp4')], check=True)
+                    '-c:v', 'copy', '-af', f'volume={gain}dB,alimiter=limit=0.79:attack=5:release=80:level=disabled,aresample=48000:resampler=soxr', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', os.path.join(VID, 'out_voice.mp4')], check=True)
     print('말이 겹치는 곳:', bad or '없음', '· 길이', round(total, 1), '초 · 소리 배율', gain, 'dB (원래 평균', j['input_i'], 'LUFS · 최대', j['input_tp'], 'dB)')
 
 
