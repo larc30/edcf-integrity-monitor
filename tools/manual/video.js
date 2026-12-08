@@ -8,8 +8,8 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
 (async () => {
   const v = await start('vid/raw.mp4', ['EDCF RADAR', '사용 안내', '업체 · 수원국 리스크 모니터링  |  화면 예시는 가상 데이터입니다'], voice); const p = v.p; const fails = [];
   const step = async (name, fn) => { try { await fn(); } catch (e) { fails.push(name + ': ' + String(e.message).split('\n')[0]); } };
-  const closeDrawer = async () => { await v.hold(); await v.click('#drawerClose', { after: 500 }); }; // 말이 끝난 뒤에 닫음
-  const closeModal = async () => { await v.hold(); await v.click('#modalClose', { after: 500 }); };
+  const closeDrawer = async () => { await v.hold(0.3); await v.click('#drawerClose', { after: 500 }); }; // 말이 끝나면 바로 닫음(닫는 동작이 문장 사이 쉼이 됨)
+  const closeModal = async () => { await v.hold(0.3); await v.click('#modalClose', { after: 500 }); };
   const READ = 3400; // 자막 한 줄을 읽는 시간
 
   await v.wait(500); v.mark('intro'); await v.cardOff(vms('intro', 3400) - 500); // 제목 카드는 녹화 시작 전에 이미 떠 있음
@@ -75,7 +75,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   await step('검색', async () => {
     await v.cap('위쪽 검색창에서 업체명이나 사업자번호로 바로 찾을 수 있습니다.');
     await v.scrollTo(0, 700);
-    await v.click('#coFind', { after: 400 }); await v.type('도레'); await v.wait(1200); await v.click('#coFindSug > button', { nth: 0, after: 2400 }); await closeDrawer();
+    await v.click('#coFind', { after: 400 }); await v.type('도레'); await v.wait(800); await v.click('#coFindSug > button', { nth: 0, after: 1700 }); await closeDrawer();
   });
   await step('스캔', async () => {
     await v.cap('[지금 스캔]을 누르면 업체를 바로 다시 검사합니다 (관리자).\n끝나면 화면이 자동으로 바뀝니다.');
@@ -92,7 +92,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
 
   // ─────────────── 2. 수원국 리스크 화면
   // 장 카드가 가린 동안 보고서 창을 닫고 수원국 화면을 미리 열어 둠(창을 닫고 지도를 받는 시간이 빈 시간으로 보이지 않게)
-  await v.card('2', '수원국 리스크', '사업지 주변의 여행경보 · 재해 · 분쟁', 2900, { during: () => p.evaluate(() => { document.querySelector('#modalClose').click(); document.querySelector('#modeSwitch [data-view="geo"]').click(); }) });
+  await v.card('2', '수원국 리스크', '사업지 주변의 여행경보 · 재해 · 분쟁', 2700, { during: () => p.evaluate(() => { document.querySelector('#modalClose').click(); document.querySelector('#modeSwitch [data-view="geo"]').click(); }) });
   v.setChapter('2  수원국 리스크');
   await step('수원국 개요', async () => {
     await v.cap('수원국 리스크 화면입니다.\n사업지 주변의 여행경보 · 재해 · 분쟁 · 감염병을 지도로 봅니다.');
@@ -123,7 +123,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   });
 
   // ─────────────── 3. 관리자 모드
-  await v.card('3', '관리자 모드', '업체 관리 · 사업 관리 · 설정', 1900);
+  await v.card('3', '관리자 모드', '업체 관리 · 사업 관리 · 설정', 1700);
   v.setChapter('3  관리자 모드');
   await step('관리자 모드', async () => {
     await v.cap('오른쪽 위 [관리자 모드]를 켜면\n업체 관리 · 사업 관리 · 설정 탭이 나옵니다 (관리자 계정).');
@@ -141,8 +141,8 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     });
     await v.cap('[+ 업체 추가]에서는 업체명만 적으면\nDART 에 등록된 기업이 후보로 나옵니다.');
     await v.click('#btnAddCompany', { after: 1400 });
-    await v.click('#coForm [name=name]', { after: 300, keep: true }); await v.type('가람솔', 220); await v.pause(1500);
-    await v.move('#coSug [data-di]', { nth: 0, fx: .3 }); await v.pause(900); await v.click('#coSug [data-di]', { nth: 0, fx: .3, after: 900 });
+    await v.click('#coForm [name=name]', { after: 300, keep: true }); await v.type('가람솔', 220); await v.pause(1100);
+    await v.move('#coSug [data-di]', { nth: 0, fx: .3 }); await v.pause(600); await v.click('#coSug [data-di]', { nth: 0, fx: .3, after: 900 });
     await v.cap('[DART 검색]을 누르면 사업자등록번호 · 대표자 · 영문명 · 업종을\nDART 에서 가져와 채웁니다.');
     await v.click('#dlBtn', { before: 500, after: 1900, keep: true });
     await v.move('#coForm [name=biz_no]'); await v.wait(900); await v.move('#coForm [name=ceo]'); await v.wait(800); await v.move('#coForm [name=name_en]'); await v.wait(900);
@@ -153,7 +153,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.click('#ceAdd', { after: 1200 });
     await v.cap('아래 [추가]를 눌러야 업체와 연결이 저장됩니다.');
     await v.move('#modal .btn.primary'); await v.wait(1200);
-    await closeModal(); await v.wait(600);
+    await closeModal();
     await v.cap('업체명을 누르면 같은 창에서 정보를 고칩니다.');
     await v.click('#coTable .co-name', { nth: 1, after: 2800 }); await closeModal();
     await v.cap('[도구]에는 일괄 등록과 DART 일괄 조회가 있습니다.');
@@ -161,10 +161,10 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   });
   await step('사업 관리', async () => {
     await v.cap('사업 관리입니다. 왼쪽 업체를 끌어\n사업의 역할 칸에 놓으면 연결됩니다.');
-    await v.click('#tabs [data-view="projects"]', { after: 1500 }); await v.wait(900);
+    await v.click('#tabs [data-view="projects"]', { after: 1100 }); await v.wait(600);
     const src = await v.box('#sideList .side-co', 12); const zone = await v.box('#projBoard .pbox .dropzone', 0);
-    await v.moveXY(src.x + 50, src.y + src.height / 2, 800); await v.wait(500); await p.mouse.down(); await v.wait(200);
-    await v.moveXY(zone.x + zone.width / 2, zone.y + zone.height / 2, 1500); await v.wait(500); await p.mouse.up(); await v.wait(2400);
+    await v.moveXY(src.x + 50, src.y + src.height / 2, 700); await v.wait(350); await p.mouse.down(); await v.wait(150);
+    await v.moveXY(zone.x + zone.width / 2, zone.y + zone.height / 2, 1200); await v.wait(350); await p.mouse.up(); await v.wait(1800);
     await v.cap('단계(계약체결 · 우선협상 · 입찰중)를 고르고,\n휴지통으로 사업에서 뺄 수 있습니다.');
     await v.move('#projBoard .pbox .stage-sel', { nth: 0 }); await v.wait(1500); await v.move('#projBoard .pbox .corow .ibtn.del', { nth: 0 }); await v.wait(1500);
     await v.cap('사업명 옆 연필을 누르면 사업 수정 창이 열립니다.');
@@ -186,11 +186,11 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   });
   await step('계정 메뉴', async () => {
     await v.cap('계정 메뉴에서 글자 크기를 바꿀 수 있습니다.');
-    await v.click('#acct summary', { after: 700 }); await v.click('#fontUp', { after: 900 }); await v.click('#fontDown', { after: 700 });
+    await v.click('#acct summary', { after: 700, ms: 500 }); await v.click('#fontUp', { after: 900, ms: 450 }); await v.click('#fontDown', { after: 700, ms: 400 });
     await v.cap('[밝게 바꾸기]를 누르면 밝은 화면으로 바뀝니다.');
-    await v.click('#btnTheme', { after: 2200 }); await v.hold(); await v.click('#btnTheme', { after: 1200 });
+    await v.click('#btnTheme', { after: 2200 }); await v.hold(0.3); await v.click('#btnTheme', { after: 800 });
     await v.cap('사용 매뉴얼과 이 동영상도 여기서 다시 볼 수 있습니다.');
-    await v.move('#manualRow .font-ctl'); await v.wait(1400); await v.hold(); await v.click('#acct summary', { after: 800 });
+    await v.move('#manualRow .font-ctl'); await v.wait(1400); await v.hold(0.3); await v.click('#acct summary', { after: 800 });
   });
   await v.cap(''); v.mark('outro'); await v.card('EDCF RADAR', '감사합니다', '자세한 내용은 사용 매뉴얼(PDF)을 참고하세요', vms('outro', 3000) + 600, { stay: true }); // 끝 카드는 내리지 않고 그대로 끝냄
   const r = await v.stop();

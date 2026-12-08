@@ -32,7 +32,7 @@ async function start(outRaw, first, voice) { // first = [머리말, 제목, 덧�
   const caps = []; let chapter = ''; const marks = [];
   // 음성(voice.json)이 있으면 한 문장이 끝난 뒤에 다음 자막 · 카드로 넘어감
   const GAP = 1.0; let vi = 0; // 한 문장이 끝나고 다음으로 넘어가기 전의 쉼(짧으면 서두르는 느낌)
-  const hold = async () => { const c = caps[caps.length - 1]; if (!voice || !c || !c.vd || c.end != null) return; if (c.hT == null) c.hT = now(); const left = c.start + 0.15 + c.vd + GAP - now(); if (left > 0) await p.waitForTimeout(left * 1000); };
+  const hold = async (gap = GAP) => { const c = caps[caps.length - 1]; if (!voice || !c || !c.vd || c.end != null) return; if (c.hT == null) c.hT = now(); const left = c.start + 0.15 + c.vd + gap - now(); if (left > 0) await p.waitForTimeout(left * 1000); };
   // 음성이 있을 때의 속도 맞추기: 문장마다 장면이 말보다 길면 그 문장의 기다림 전체를 같은 비율로 줄임(앞은 느긋하고 뒤만 서두르지 않게)
   //   PACE=calib 로 한 번 녹화하면 문장별 장면 길이를 재서 vid/pace.json(문장별 비율)을 남기고, 그다음 녹화가 그 비율을 씀
   const calib = process.env.PACE === 'calib';
@@ -47,10 +47,10 @@ async function start(outRaw, first, voice) { // first = [머리말, 제목, 덧�
     wait: (ms) => p.waitForTimeout(fit(ms)),
     pause: (ms) => p.waitForTimeout(ms), // 줄이면 안 되는 기다림(불러오는 시간)
     // 자막: 다음 자막이 나올 때까지 보임
-    async cap(text) { await hold(); const t = now(); if (caps.length && caps[caps.length - 1].end == null) caps[caps.length - 1].end = t; if (!text) return; const x = voice && voice.caps[vi++]; if (voice && (!x || x.text !== text)) throw new Error('음성과 자막이 다름(voice.py make 다시): ' + text.slice(0, 20)); caps.push({ start: t, end: null, text, chapter, vd: x ? x.dur : 0, W: 0, hT: null }); },
+    async cap(text, gap) { await hold(gap); const t = now(); if (caps.length && caps[caps.length - 1].end == null) caps[caps.length - 1].end = t; if (!text) return; const x = voice && voice.caps[vi++]; if (voice && (!x || x.text !== text)) throw new Error('음성과 자막이 다름(voice.py make 다시): ' + text.slice(0, 20)); caps.push({ start: t, end: null, text, chapter, vd: x ? x.dur : 0, W: 0, hT: null }); },
     setChapter(c) { chapter = c; },
     // during: 카드가 화면을 가린 동안 할 일(다음 화면을 미리 열어 둠). stay: 카드를 내리지 않음(끝 카드)
-    async card(k, t, s, ms = 2600, o = {}) { await api.cap(''); await showCard(k, t, s); const t1 = Date.now(); if (o.during) { await p.waitForTimeout(500); await o.during(); } await p.waitForTimeout(Math.max(0, ms - (Date.now() - t1))); if (o.stay) return; await p.evaluate(() => document.querySelector('#mkCard').classList.remove('on')); await p.waitForTimeout(550); },
+    async card(k, t, s, ms = 2600, o = {}) { await api.cap('', 0.4); await showCard(k, t, s); const t1 = Date.now(); if (o.during) { await p.waitForTimeout(500); await o.during(); } await p.waitForTimeout(Math.max(0, ms - (Date.now() - t1))); if (o.stay) return; await p.evaluate(() => document.querySelector('#mkCard').classList.remove('on')); await p.waitForTimeout(550); },
     async cardOff(ms = 2600) { await p.waitForTimeout(ms); await p.evaluate(() => document.querySelector('#mkCard').classList.remove('on')); await p.waitForTimeout(550); },
     pos: { x: W / 2, y: H / 2 },
     async moveXY(x, y, ms = 650) { const n = Math.max(8, Math.round(ms / 16)); const { x: x0, y: y0 } = api.pos; for (let i = 1; i <= n; i++) { const k = i / n, e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; await p.mouse.move(x0 + (x - x0) * e, y0 + (y - y0) * e); await p.waitForTimeout(14); } api.pos = { x, y }; },
