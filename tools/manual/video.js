@@ -68,7 +68,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.cap('잘못 눌렀으면 아래 접힌 칸을 펼쳐 [되돌리기]를 누릅니다.');
     await v.scrollTo(await p.evaluate(() => document.querySelector('.issue-foot').getBoundingClientRect().top + scrollY - 500), 700);
     await v.click('#doneWrap summary', { after: 1500 }); await v.click('#doneWrap [data-act="new"]', { after: 2200 });
-    await v.cap('헷갈릴 때는 [판단 가이드]를 봅니다. 네 팀이 같이 쓰는 기준입니다.');
+    await v.cap('헷갈릴 때는 공통 [판단 가이드]를 참고합니다.');
     await v.scrollToSel('#issuesCard', 96, 600); await v.click('#btnGuide', { after: 3600 }); await closeModal();
   });
   await step('검색', async () => {
@@ -78,7 +78,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   });
   await step('스캔', async () => {
     await v.cap('[지금 스캔]을 누르면 업체를 바로 다시 검사합니다 (관리자).\n끝나면 화면이 자동으로 바뀝니다.');
-    await v.click('#btnScan', { after: 1200 }); await v.move('#jobState'); await v.wait(6500);
+    await v.click('#btnScan', { after: 1200 }); await v.move('#jobState'); await v.pause(5200);
     await v.cap('진행 중에는 [중지]로 멈출 수 있습니다.');
     await v.click('#btnStop', { after: 3600 });
   });
@@ -91,12 +91,12 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   });
 
   // ─────────────── 2. 수원국 리스크 화면
-  await v.card('2', '수원국 리스크', '사업지 주변의 여행경보 · 재해 · 분쟁', 2200);
+  // 장 카드가 가린 동안 수원국 화면을 미리 열어 둠(지도를 받는 시간이 빈 화면으로 보이지 않게)
+  await v.card('2', '수원국 리스크', '사업지 주변의 여행경보 · 재해 · 분쟁', 3200, { during: () => p.evaluate(() => document.querySelector('#modeSwitch [data-view="geo"]').click()) });
   v.setChapter('2  수원국 리스크');
   await step('수원국 개요', async () => {
-    await v.click('#modeSwitch [data-view="geo"]', { after: 3800 });
     await v.cap('수원국 리스크 화면입니다.\n사업지 주변의 여행경보 · 재해 · 분쟁 · 감염병을 지도로 봅니다.');
-    await v.move('#geoMap', { ms: 900 }); await v.wait(4300);
+    await v.move('#geoMap', { ms: 900 }); await v.wait(3600);
     await v.cap('왼쪽은 등급별 나라 수와 최근 7일 사건입니다.\n종류를 누르면 그 종류만 보입니다.');
     await v.move('#gboard .rk.orange'); await v.wait(1300); await v.click('#evSummary .ev-chip', { nth: 4, after: 1800 }); await v.click('#evSummary .ev-chip', { nth: 0, after: 1300 });
   });
@@ -116,14 +116,14 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.click('#drawerBody [data-glc]', { nth: 1, fx: .4, after: 3200 }); await v.click('#mapAll', { after: 2200 });
   });
   await step('이벤트', async () => {
-    await v.cap('아래 사건 목록도 업체 이슈처럼\n[관련 있음] · [관련 없음]으로 처리합니다 (관리자).');
+    await v.cap('아래 사건 목록도 [관련 있음] · [관련 없음]으로 처리합니다.\n수원국 사건은 관리자가 처리합니다.');
     await v.scrollTo(await p.evaluate(() => document.body.scrollHeight), 1100); await v.move('#evFeed .ev-item', { nth: 0, fx: .4 }); await v.wait(2000);
     await v.click('#evFeed [data-evrv="ok"]', { nth: 0, after: 2600 });
     await v.scrollTo(0, 800);
   });
 
   // ─────────────── 3. 관리자 모드
-  await v.card('3', '관리자 모드', '업체 관리 · 사업 관리 · 설정', 2200);
+  await v.card('3', '관리자 모드', '업체 관리 · 사업 관리 · 설정', 1900);
   v.setChapter('3  관리자 모드');
   await step('관리자 모드', async () => {
     await v.cap('오른쪽 위 [관리자 모드]를 켜면\n업체 관리 · 사업 관리 · 설정 탭이 나옵니다 (관리자 계정).');
@@ -134,13 +134,18 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.click('#coViews .cv-btn', { nth: 2, after: 1700 }); await v.click('#coViews .cv-btn', { nth: 0, after: 1100 });
     await v.click('#poolSearch', { after: 300 }); await v.type('엔지니어링'); await v.wait(1900);
     await p.fill('#poolSearch', ''); await p.dispatchEvent('#poolSearch', 'input'); await v.wait(700);
-    await v.cap('[+ 업체 추가]에서 업체명과 사업자등록번호를 적고\n참여 사업을 연결합니다.');
-    await v.click('#btnAddCompany', { after: 1600 });
-    await v.click('#coForm [name=name]', { after: 300 }); await v.type('가람솔엔지니어링'); await v.wait(700);
-    await p.keyboard.press('Escape').catch(() => {});
-    await v.click('#coForm [name=biz_no]', { after: 300 }); await v.type('7318624959', 90); await v.wait(900);
+    // DART 조회 흉내: 지어낸 기업 세 곳(실제 DART 자료 아님). 화면 점검용 가짜 응답 자리(app.js __dartRows · __dartMock)를 씀
+    await p.evaluate(() => {
+      window.__dartRows = [['00990001', '가람솔엔지니어링', 'Garamsol Engineering Co., Ltd.', ''], ['00990002', '가람솔이앤씨', 'Garamsol E&C Co., Ltd.', ''], ['00990003', '가람솔건설산업', 'Garamsol Construction Industry Co., Ltd.', '']];
+      window.__dartMock = (d) => new Promise((res) => setTimeout(() => res(d.code === '00990001' ? { corp_code: '00990001', name: '가람솔엔지니어링', name_en: 'Garamsol Engineering Co., Ltd.', ceo: '한가람', biz_no: '7318624959', category: '엔지니어링·설계·감리', listed: false } : {}), 1000));
+    });
+    await v.cap('[+ 업체 추가]에서는 업체명만 적으면\nDART 에 등록된 기업이 후보로 나옵니다.');
+    await v.click('#btnAddCompany', { after: 1400 });
+    await v.click('#coForm [name=name]', { after: 300, keep: true }); await v.type('가람솔', 220); await v.pause(1500);
+    await v.move('#coSug [data-di]', { nth: 0, fx: .3 }); await v.pause(900); await v.click('#coSug [data-di]', { nth: 0, fx: .3, after: 900 });
     await v.cap('[DART 검색]을 누르면 사업자등록번호 · 대표자 · 영문명 · 업종을\nDART 에서 가져와 채웁니다.');
-    await v.move('#dlBtn'); await v.wait(5200);
+    await v.move('#dlBtn'); await v.pause(900); await v.click('#dlBtn', { after: 2200, keep: true });
+    await v.move('#coForm [name=biz_no]'); await v.wait(1100); await v.move('#coForm [name=ceo]'); await v.wait(1000); await v.move('#coForm [name=name_en]'); await v.wait(1000); await v.move('#coForm [name=category]'); await v.wait(1100);
     await v.cap('참여 사업은 사업 · 역할 · 단계를 고르고 + 를 눌러 연결합니다.');
     await v.move('#ceP'); await v.wait(500); await p.selectOption('#ceP', { index: 1 }); await v.wait(800);
     await v.move('#ceR'); await v.wait(400); await p.selectOption('#ceR', { index: 2 }); await v.wait(800);
@@ -188,7 +193,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
     await v.cap('사용 매뉴얼과 이 동영상도 여기서 다시 볼 수 있습니다.');
     await v.move('#manualRow .font-ctl'); await v.wait(1400); await v.hold(); await v.click('#acct summary', { after: 800 });
   });
-  await v.cap(''); v.mark('outro'); await v.card('EDCF RADAR', '감사합니다', '자세한 내용은 사용 매뉴얼(PDF)을 참고하세요', vms('outro', 3000));
+  await v.cap(''); v.mark('outro'); await v.card('EDCF RADAR', '감사합니다', '자세한 내용은 사용 매뉴얼(PDF)을 참고하세요', vms('outro', 3000) + 600, { stay: true }); // 끝 카드는 내리지 않고 그대로 끝냄
   const r = await v.stop();
   writeAss(v.caps, 'vid/cap.ass', r.seconds);
   fs.writeFileSync('vid/caps.json', JSON.stringify(v.caps, null, 1)); fs.writeFileSync('vid/marks.json', JSON.stringify(v.marks, null, 1));
