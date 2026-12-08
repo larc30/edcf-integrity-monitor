@@ -2,7 +2,7 @@
 const { open } = require('./common'); const { spawn } = require('child_process'); const fs = require('fs'); const path = require('path');
 const W = 1600, H = 810, DSF = 1.2, FPS = 25; // 화면 1600×810 을 1.2배로 받아 1920×972 (아래 108px 는 자막 띠)
 
-async function start(outRaw, first) { // first = [머리말, 제목, 덧붙임]: 녹화를 제목 카드가 뜬 채로 시작 (대시보드가 먼저 비치지 않게)
+async function start(outRaw, first, voice) { // first = [머리말, 제목, 덧붙임]: 녹화를 제목 카드가 뜬 채로 시작 (대시보드가 먼저 비치지 않게)
   const o = await open({ w: W, h: H, dsf: DSF });
   o.p.on('dialog', (d) => d.accept().catch(() => {}));
   const { p, ctx } = o;
@@ -29,14 +29,18 @@ async function start(outRaw, first) { // first = [머리말, 제목, 덧붙임]:
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: Math.round(W * DSF), maxHeight: Math.round(H * DSF), everyNthFrame: 1 });
   const timer = setInterval(() => { if (!t0 || stopped) return; const want = Math.floor((Date.now() - t0) / (1000 / FPS)); while (written < want) { ff.stdin.write(last); written++; } }, 20);
   const now = () => (t0 ? (Date.now() - t0) / 1000 : 0);
-  const caps = []; let chapter = '';
+  const caps = []; let chapter = ''; const marks = [];
+  // 음성(voice.json)이 있으면 한 문장이 끝난 뒤에 다음 자막 · 카드로 넘어감
+  const GAP = 0.45; let vi = 0;
+  const hold = async () => { const c = caps[caps.length - 1]; if (!voice || !c || !c.vd || c.end != null) return; const left = c.start + 0.15 + c.vd + GAP - now(); if (left > 0) await p.waitForTimeout(left * 1000); };
   const api = {
-    p, now, caps,
+    p, now, caps, marks, voice,
+    mark(key) { marks.push({ key, t: now() }); },
     wait: (ms) => p.waitForTimeout(ms),
     // 자막: 다음 자막이 나올 때까지 보임
-    cap(text) { const t = now(); if (caps.length && caps[caps.length - 1].end == null) caps[caps.length - 1].end = t; if (text) caps.push({ start: t, end: null, text, chapter }); },
+    async cap(text) { await hold(); const t = now(); if (caps.length && caps[caps.length - 1].end == null) caps[caps.length - 1].end = t; if (!text) return; const x = voice && voice.caps[vi++]; if (voice && (!x || x.text !== text)) throw new Error('음성과 자막이 다름(voice.py make 다시): ' + text.slice(0, 20)); caps.push({ start: t, end: null, text, chapter, vd: x ? x.dur : 0 }); },
     setChapter(c) { chapter = c; },
-    async card(k, t, s, ms = 2600) { api.cap(''); await p.evaluate(([k, t, s]) => { const c = document.querySelector('#mkCard'); c.innerHTML = `<div><div class="k">${k}</div><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`; c.classList.add('on'); }, [k, t, s]); await p.waitForTimeout(ms); await p.evaluate(() => document.querySelector('#mkCard').classList.remove('on')); await p.waitForTimeout(550); },
+    async card(k, t, s, ms = 2600) { await api.cap(''); await p.evaluate(([k, t, s]) => { const c = document.querySelector('#mkCard'); c.innerHTML = `<div><div class="k">${k}</div><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`; c.classList.add('on'); }, [k, t, s]); await p.waitForTimeout(ms); await p.evaluate(() => document.querySelector('#mkCard').classList.remove('on')); await p.waitForTimeout(550); },
     async cardOff(ms = 2600) { await p.waitForTimeout(ms); await p.evaluate(() => document.querySelector('#mkCard').classList.remove('on')); await p.waitForTimeout(550); },
     pos: { x: W / 2, y: H / 2 },
     async moveXY(x, y, ms = 650) { const n = Math.max(8, Math.round(ms / 16)); const { x: x0, y: y0 } = api.pos; for (let i = 1; i <= n; i++) { const k = i / n, e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; await p.mouse.move(x0 + (x - x0) * e, y0 + (y - y0) * e); await p.waitForTimeout(14); } api.pos = { x, y }; },
@@ -49,7 +53,7 @@ async function start(outRaw, first) { // first = [머리말, 제목, 덧붙임]:
     async type(text, delay = 110) { await p.keyboard.type(text, { delay }); },
     async scrollTo(y, ms = 700) { await p.evaluate(([y, ms]) => new Promise((res) => { const y0 = scrollY, t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; scrollTo(0, y0 + (y - y0) * e); k < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); }), [y, ms]); await p.waitForTimeout(250); },
     async scrollToSel(sel, off = 110, ms = 700) { const y = await p.evaluate(([s, off]) => document.querySelector(s).getBoundingClientRect().top + scrollY - off, [sel, off]); await api.scrollTo(Math.max(0, y), ms); },
-    async stop() { api.cap(''); const end = now(); stopped = true; clearInterval(timer); const want = Math.floor(end * FPS); while (written < want) { ff.stdin.write(last); written++; }
+    async stop() { await api.cap(''); const end = now(); stopped = true; clearInterval(timer); const want = Math.floor(end * FPS); while (written < want) { ff.stdin.write(last); written++; }
       await cdp.send('Page.stopScreencast').catch(() => {}); await new Promise((res) => { ff.on('close', res); ff.stdin.end(); }); await o.b.close();
       return { seconds: end, frames: written, shots: got, errs: o.errs }; },
   };
