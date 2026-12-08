@@ -31,7 +31,7 @@ async function start(outRaw, first, voice) { // first = [머리말, 제목, 덧�
   const now = () => (t0 ? (Date.now() - t0) / 1000 : 0);
   const caps = []; let chapter = ''; const marks = [];
   // 음성(voice.json)이 있으면 한 문장이 끝난 뒤에 다음 자막 · 카드로 넘어감
-  const GAP = 0.6; let vi = 0;
+  const GAP = 1.0; let vi = 0; // 한 문장이 끝나고 다음으로 넘어가기 전의 쉼(짧으면 서두르는 느낌)
   const hold = async () => { const c = caps[caps.length - 1]; if (!voice || !c || !c.vd || c.end != null) return; if (c.hT == null) c.hT = now(); const left = c.start + 0.15 + c.vd + GAP - now(); if (left > 0) await p.waitForTimeout(left * 1000); };
   // 음성이 있을 때의 속도 맞추기: 문장마다 장면이 말보다 길면 그 문장의 기다림 전체를 같은 비율로 줄임(앞은 느긋하고 뒤만 서두르지 않게)
   //   PACE=calib 로 한 번 녹화하면 문장별 장면 길이를 재서 vid/pace.json(문장별 비율)을 남기고, 그다음 녹화가 그 비율을 씀

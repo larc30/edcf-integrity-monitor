@@ -196,7 +196,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   const r = await v.stop();
   writeAss(v.caps, 'vid/cap.ass', r.seconds);
   fs.writeFileSync('vid/caps.json', JSON.stringify(v.caps, null, 1)); fs.writeFileSync('vid/marks.json', JSON.stringify(v.marks, null, 1));
-  // 속도 재기(PACE=calib): 문장마다 '말이 끝나고 0.7초 뒤에 장면도 끝나게' 하는 비율. 0.6배보다 빠르게는 안 함
-  if (process.env.PACE === 'calib') fs.writeFileSync('vid/pace.json', JSON.stringify(v.caps.map((c) => { const A = (c.hT ?? c.end) - c.start; const f = c.W ? Math.min(1, Math.max(0.6, (c.vd + 0.85 - (A - c.W / 1000)) / (c.W / 1000))) : 1; return { text: c.text, f: Math.round(f * 100) / 100, A: Math.round(A * 10) / 10, W: Math.round(c.W / 100) / 10, vd: c.vd }; }), null, 1));
+  // 속도 재기(PACE=calib): 문장마다 '말이 끝나고 1초 뒤에 장면도 끝나게' 하는 비율. 0.65배보다 빠르게는 안 함
+  if (process.env.PACE === 'calib') fs.writeFileSync('vid/pace.json', JSON.stringify(v.caps.map((c) => { const A = (c.hT ?? c.end) - c.start; const f = c.W ? Math.min(1, Math.max(0.65, (c.vd + 1.15 - (A - c.W / 1000)) / (c.W / 1000))) : 1; return { text: c.text, f: Math.round(f * 100) / 100, A: Math.round(A * 10) / 10, W: Math.round(c.W / 100) / 10, vd: c.vd }; }), null, 1));
   console.log(JSON.stringify(r), '\n실패:', fails.length ? fails : '없음');
 })();
