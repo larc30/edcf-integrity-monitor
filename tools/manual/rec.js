@@ -31,10 +31,15 @@ async function start(outRaw, first, voice) { // first = [머리말, 제목, 덧�
   const now = () => (t0 ? (Date.now() - t0) / 1000 : 0);
   const caps = []; let chapter = ''; const marks = [];
   // 음성(voice.json)이 있으면 한 문장이 끝난 뒤에 다음 자막 · 카드로 넘어감
-  const GAP = 0.45; let vi = 0;
-  const hold = async () => { const c = caps[caps.length - 1]; if (!voice || !c || !c.vd || c.end != null) return; const left = c.start + 0.15 + c.vd + GAP - now(); if (left > 0) await p.waitForTimeout(left * 1000); };
-  // 음성이 있을 때: 말이 끝난 뒤에 남은 기다림은 줄임(말 없는 빈 시간이 길어지지 않게). 말하는 동안의 기다림은 그대로
-  const fit = (ms) => { const c = caps[caps.length - 1]; if (!voice || !c || !c.vd || c.end != null) return ms; const left = Math.max(0, c.start + 0.15 + c.vd - now()); return Math.min(ms, left + Math.max(450, ms * 0.4)); };
+  const GAP = 0.6; let vi = 0;
+  const hold = async () => { const c = caps[caps.length - 1]; if (!voice || !c || !c.vd || c.end != null) return; if (c.hT == null) c.hT = now(); const left = c.start + 0.15 + c.vd + GAP - now(); if (left > 0) await p.waitForTimeout(left * 1000); };
+  // 음성이 있을 때의 속도 맞추기: 문장마다 장면이 말보다 길면 그 문장의 기다림 전체를 같은 비율로 줄임(앞은 느긋하고 뒤만 서두르지 않게)
+  //   PACE=calib 로 한 번 녹화하면 문장별 장면 길이를 재서 vid/pace.json(문장별 비율)을 남기고, 그다음 녹화가 그 비율을 씀
+  const calib = process.env.PACE === 'calib';
+  const pace = !calib && voice && fs.existsSync('vid/pace.json') ? JSON.parse(fs.readFileSync('vid/pace.json', 'utf8')) : null;
+  const fit = (ms) => { const c = caps[caps.length - 1]; if (!voice || !c || !c.vd || c.end != null || c.hT != null) return ms; // 말이 끝나기를 기다린 뒤(창 닫기 등)는 그대로
+    if (calib) { c.W += ms; return ms; }
+    const x = pace && pace[caps.length - 1]; const f = x && x.text === c.text ? x.f : 1; return Math.max(ms * f, Math.min(ms, 500)); };
   const showCard = (k, t, s) => p.evaluate(([k, t, s]) => { const c = document.querySelector('#mkCard'); c.innerHTML = `<div><div class="k">${k}</div><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`; c.classList.add('on'); }, [k, t, s]);
   const api = {
     p, now, caps, marks, voice, hold, // hold: 지금 문장을 다 읽을 때까지 기다림(창을 닫기 전에)
@@ -42,7 +47,7 @@ async function start(outRaw, first, voice) { // first = [머리말, 제목, 덧�
     wait: (ms) => p.waitForTimeout(fit(ms)),
     pause: (ms) => p.waitForTimeout(ms), // 줄이면 안 되는 기다림(불러오는 시간)
     // 자막: 다음 자막이 나올 때까지 보임
-    async cap(text) { await hold(); const t = now(); if (caps.length && caps[caps.length - 1].end == null) caps[caps.length - 1].end = t; if (!text) return; const x = voice && voice.caps[vi++]; if (voice && (!x || x.text !== text)) throw new Error('음성과 자막이 다름(voice.py make 다시): ' + text.slice(0, 20)); caps.push({ start: t, end: null, text, chapter, vd: x ? x.dur : 0 }); },
+    async cap(text) { await hold(); const t = now(); if (caps.length && caps[caps.length - 1].end == null) caps[caps.length - 1].end = t; if (!text) return; const x = voice && voice.caps[vi++]; if (voice && (!x || x.text !== text)) throw new Error('음성과 자막이 다름(voice.py make 다시): ' + text.slice(0, 20)); caps.push({ start: t, end: null, text, chapter, vd: x ? x.dur : 0, W: 0, hT: null }); },
     setChapter(c) { chapter = c; },
     // during: 카드가 화면을 가린 동안 할 일(다음 화면을 미리 열어 둠). stay: 카드를 내리지 않음(끝 카드)
     async card(k, t, s, ms = 2600, o = {}) { await api.cap(''); await showCard(k, t, s); const t1 = Date.now(); if (o.during) { await p.waitForTimeout(500); await o.during(); } await p.waitForTimeout(Math.max(0, ms - (Date.now() - t1))); if (o.stay) return; await p.evaluate(() => document.querySelector('#mkCard').classList.remove('on')); await p.waitForTimeout(550); },

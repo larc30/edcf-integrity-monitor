@@ -2,6 +2,7 @@
 const { start, writeAss } = require('./rec');
 const fs = require('fs');
 // 음성: python3 voice.py make 로 만든 vid/voice.json 이 있으면 문장 길이에 맞춰 장면을 기다림 (VOICE=0 이면 끔)
+// 음성판 순서: voice.py make → PACE=calib node video.js(속도 재기) → node video.js → burn.sh → voice.py mix
 const voice = process.env.VOICE !== '0' && fs.existsSync('vid/voice.json') ? JSON.parse(fs.readFileSync('vid/voice.json', 'utf8')) : null;
 const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur * 1000) + 900) : min);
 (async () => {
@@ -195,5 +196,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   const r = await v.stop();
   writeAss(v.caps, 'vid/cap.ass', r.seconds);
   fs.writeFileSync('vid/caps.json', JSON.stringify(v.caps, null, 1)); fs.writeFileSync('vid/marks.json', JSON.stringify(v.marks, null, 1));
+  // 속도 재기(PACE=calib): 문장마다 '말이 끝나고 0.7초 뒤에 장면도 끝나게' 하는 비율. 0.6배보다 빠르게는 안 함
+  if (process.env.PACE === 'calib') fs.writeFileSync('vid/pace.json', JSON.stringify(v.caps.map((c) => { const A = (c.hT ?? c.end) - c.start; const f = c.W ? Math.min(1, Math.max(0.6, (c.vd + 0.85 - (A - c.W / 1000)) / (c.W / 1000))) : 1; return { text: c.text, f: Math.round(f * 100) / 100, A: Math.round(A * 10) / 10, W: Math.round(c.W / 100) / 10, vd: c.vd }; }), null, 1));
   console.log(JSON.stringify(r), '\n실패:', fails.length ? fails : '없음');
 })();
