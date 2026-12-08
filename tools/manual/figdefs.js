@@ -19,7 +19,7 @@ fig('02-home', async () => {
   ] }); await p.setViewportSize({ width: 1600, height: 900 }); await wait(p, 700); 
   // 계정 메뉴
   await p.click('#acct summary'); await wait(p, 300);
-  await shot(p, '03-acct', { clip: { x: 1180, y: 0, width: 420, height: 330 }, marks: [[1, '#userEmail', { pad: 6 }], [2, '.font-ctl'], [3, '#btnTheme'], [4, '.acct-check'], [5, '#btnLogout']] });
+  await shot(p, '03-acct', { clip: { x: 1180, y: 0, width: 420, height: 372 }, marks: [[1, '#userEmail', { pad: 6 }], [2, '.font-ctl'], [3, '#btnTheme'], [4, '.acct-check'], [5, '#manualRow .font-ctl'], [6, '#btnLogout']] });
   await p.click('#acct summary');
   // 등급 칸 · 최근 7일 · 공식 제재 명단
   await shot(p, '04-grade', { clip: '.d-risk', marks: [[1, '#kboard .rk.red'], [2, '#kboard .rk.orange'], [3, '#kboard .rk.none, #kboard .rk.green'], [4, '#wkCard', { pad: 0 }], [5, '#noteCard', { pad: 0 }]] });
@@ -102,8 +102,8 @@ fig('30-admin', async () => {
   await p.click('#tabs [data-view="projects"]'); await wait(p, 900);
   await shot(p, '34-projects', { marks: [[1, '#pjScope', { pad: 2 }], [2, '.pj-tools', { pad: 2 }], [3, '#btnAddProject'], [4, '#sideList', { pad: 4 }], [5, '#projBoard .pl-row, #projBoard .pbox', { pad: 0 }]] });
   await p.evaluate(() => document.querySelector('#pjView [data-pv="list"]')?.click()); await wait(p, 500);
-  await p.click('#projBoard .pl-row'); await wait(p, 700);
-  await shot(p, '35-project-row', { marks: [[1, '#projBoard .pl-row', { pad: 0 }], [2, '#projBoard .zone, #projBoard [data-role]', { pad: 0 }], [3, '#projBoard .pl-edit']] });
+  await p.click('#projBoard .pl-nt'); await wait(p, 700);
+  await shot(p, '35-project-row', { marks: [[1, '#projBoard .pl-row', { pad: 0 }], [2, '#projBoard .pl-item.open .dropzone', { pad: 0 }], [3, '#projBoard .pl-edit']] });
   await p.click('#projBoard .pl-edit'); await wait(p, 3500);
   await shot(p, '36-project-edit', { clip: '#modal', marks: [[1, '#pjEditForm [name=country]'], [2, '#pjEditForm [name=name]'], [3, '#pjEditForm [name=city]'], [4, '#modal .leaflet-container', { pad: 0 }]] });
   await p.fill('#pjEditForm [name=city]', ''); await p.click('#pjEditForm [name=city]'); await p.keyboard.type('비엔', { delay: 90 }); await wait(p, 1500);

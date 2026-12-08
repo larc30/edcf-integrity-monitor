@@ -1,14 +1,13 @@
 // EDCF RADAR 시연 동영상 시나리오. node video.js → vid/raw.mp4 + vid/cap.ass
 const { start, writeAss } = require('./rec');
 (async () => {
-  const v = await start('vid/raw.mp4'); const p = v.p; const fails = [];
+  const v = await start('vid/raw.mp4', ['EDCF RADAR', '사용 안내', '업체 · 수원국 리스크 모니터링  |  화면 예시는 가상 데이터입니다']); const p = v.p; const fails = [];
   const step = async (name, fn) => { try { await fn(); } catch (e) { fails.push(name + ': ' + String(e.message).split('\n')[0]); } };
   const closeDrawer = async () => { await v.click('#drawerClose', { after: 500 }); };
   const closeModal = async () => { await v.click('#modalClose', { after: 500 }); };
   const READ = 3400; // 자막 한 줄을 읽는 시간
 
-  await v.wait(600);
-  await v.card('EDCF RADAR', '사용 안내', '업체 · 수원국 리스크 모니터링  |  화면 예시는 가상 데이터입니다', 3200);
+  await v.cardOff(3400); // 제목 카드는 녹화 시작 전에 이미 떠 있음
 
   // ─────────────── 1. 업체 리스크 화면
   v.setChapter('1  업체 리스크');
@@ -154,10 +153,10 @@ const { start, writeAss } = require('./rec');
     await v.moveXY(zone.x + zone.width / 2, zone.y + zone.height / 2, 1500); await v.wait(500); await p.mouse.up(); await v.wait(2400);
     v.cap('단계(계약체결 · 우선협상 · 입찰중)를 고르고,\n휴지통으로 사업에서 뺄 수 있습니다.');
     await v.move('#projBoard .pbox .stage-sel', { nth: 0 }); await v.wait(1500); await v.move('#projBoard .pbox .corow .ibtn.del', { nth: 0 }); await v.wait(1500);
-    v.cap('연필을 누르면 사업 수정 창이 열립니다.\n수원국 · 사업명 · 담당을 적고, 지도에서 사업지를 지정합니다.');
-    await v.click('#projBoard .pbox-foot .ibtn[data-edit-proj]', { nth: 0, after: 2800 });
+    v.cap('사업명 옆 연필을 누르면 사업 수정 창이 열립니다.\n수원국 · 사업명 · 담당을 적고, 지도에서 사업지를 지정합니다.');
+    await v.move('#projBoard .pbox .pl-edit', { nth: 0 }); await v.wait(900); await v.click('#projBoard .pbox .pl-edit', { nth: 0, after: 2800 });
     await v.move('#pjEditForm [name=country]'); await v.wait(600); await v.move('#pjEditForm [name=name]'); await v.wait(600); await v.move('#pjEditForm [name=city]'); await v.wait(600);
-    await v.click('#modal .leaflet-container', { fx: .56, fy: .5, after: 2200 });
+    await v.click('#modal .leaflet-container', { fx: .49, fy: .53, after: 2200 });
     await closeModal();
   });
   await step('설정', async () => {
