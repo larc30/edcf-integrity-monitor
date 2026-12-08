@@ -2,7 +2,7 @@
 const { open } = require('./common'); const { spawn } = require('child_process'); const fs = require('fs'); const path = require('path');
 const W = 1600, H = 810, DSF = 1.2, FPS = 25; // 화면 1600×810 을 1.2배로 받아 1920×972 (아래 108px 는 자막 띠)
 
-async function start(outRaw) {
+async function start(outRaw, first) { // first = [머리말, 제목, 덧붙임]: 녹화를 제목 카드가 뜬 채로 시작 (대시보드가 먼저 비치지 않게)
   const o = await open({ w: W, h: H, dsf: DSF });
   o.p.on('dialog', (d) => d.accept().catch(() => {}));
   const { p, ctx } = o;
@@ -21,6 +21,7 @@ async function start(outRaw) {
     document.addEventListener('mousedown', (e) => { const r = document.createElement('div'); r.className = 'mkRip'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.appendChild(r); setTimeout(() => r.remove(), 600); }, true);
     const k = document.createElement('div'); k.id = 'mkCard'; document.body.appendChild(k);
   });
+  if (first) { await p.evaluate(([k, t, s]) => { const c = document.querySelector('#mkCard'); c.style.transition = 'none'; c.innerHTML = `<div><div class="k">${k}</div><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`; c.classList.add('on'); }, first); await p.waitForTimeout(700); await p.evaluate(() => { document.querySelector('#mkCard').style.transition = ''; }); }
   const cdp = await ctx.newCDPSession(p);
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '14', '-pix_fmt', 'yuv420p', outRaw], { stdio: ['pipe', 'inherit', 'inherit'] });
   let last = null, t0 = 0, written = 0, got = 0, stopped = false;
@@ -36,6 +37,7 @@ async function start(outRaw) {
     cap(text) { const t = now(); if (caps.length && caps[caps.length - 1].end == null) caps[caps.length - 1].end = t; if (text) caps.push({ start: t, end: null, text, chapter }); },
     setChapter(c) { chapter = c; },
     async card(k, t, s, ms = 2600) { api.cap(''); await p.evaluate(([k, t, s]) => { const c = document.querySelector('#mkCard'); c.innerHTML = `<div><div class="k">${k}</div><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`; c.classList.add('on'); }, [k, t, s]); await p.waitForTimeout(ms); await p.evaluate(() => document.querySelector('#mkCard').classList.remove('on')); await p.waitForTimeout(550); },
+    async cardOff(ms = 2600) { await p.waitForTimeout(ms); await p.evaluate(() => document.querySelector('#mkCard').classList.remove('on')); await p.waitForTimeout(550); },
     pos: { x: W / 2, y: H / 2 },
     async moveXY(x, y, ms = 650) { const n = Math.max(8, Math.round(ms / 16)); const { x: x0, y: y0 } = api.pos; for (let i = 1; i <= n; i++) { const k = i / n, e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; await p.mouse.move(x0 + (x - x0) * e, y0 + (y - y0) * e); await p.waitForTimeout(14); } api.pos = { x, y }; },
     // 요소 자리: 브라우저에서 바로 잼 (움직이는 점도 기다리지 않음). 화면 밖이면 가운데로 옮김
