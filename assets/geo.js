@@ -381,7 +381,7 @@ export async function renderGeo(opt = {}) {
   if (ui.focus && !pins.some((x) => x.p.id === ui.focus)) ui.focus = null;
   const focusC = ui.focus ? (pins.find((x) => x.p.id === ui.focus).p.country || "") : null; // "" = 수원국 없음 묶음
   const HOW = { manual: "직접 지정", auto: "사업지 위치로 판단", base: "사업지 위치 미상: 나머지 지역 기준" };
-  const siteChip = (sa, tip) => sa?.lv ? `<span class="alert-chip ${ALERT[sa.lv][2]}"${tip ? ` title="${esc(tip)}"` : ""}>${ALERT[sa.lv][0]} ${ALERT[sa.lv][1]}</span>` : "";
+  const siteChip = (sa, tip) => sa?.lv ? `<span class="alert-chip ${ALERT[sa.lv][2]}"${tip ? ` title="${esc(tip)}"` : ""}>${ALERT[sa.lv][0]}<span class="ac-w">${ALERT[sa.lv][1]}</span></span>` : "";
   // 외교부가 적은 지역 문구 (단계 높은 순): 사유는 자료에 없어 지역만
   const zoneRows = (a) => { const { zones } = alertZones(a); return [...zones].sort((x, y) => y.lv - x.lv).filter((z) => z.text).map((z) => [`${z.lv}단계`, z.rest ? "그 밖의 지역" : z.text]); };
   const pShort = (p) => String(p.name || "").replace(new RegExp("^" + cname(p.country) + "\\s*"), "");

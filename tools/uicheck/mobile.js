@@ -4,6 +4,9 @@
 //   누르기: 버튼·고르기 칸이 28px 보다 작은 것
 //   팝업·오른쪽 창: 화면보다 넓거나, 화면보다 긴데 안에서 밀리지 않는 것
 const { chromium, devices } = require('playwright'); const fs = require('fs');
+// DEVICE='iPad Air 11'(세로 820×1106) · 'iPad Air 11 landscape'(가로 1180×748): 사파리 주소 줄을 뺀 보이는 크기
+const IPAD = { userAgent: devices['iPad Pro 11'].userAgent, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const DEV = { ...devices, 'iPad Air 11': { ...IPAD, viewport: { width: 820, height: 1106 } }, 'iPad Air 11 landscape': { ...IPAD, viewport: { width: 1180, height: 748 } } };
 const measure = (rootSel) => {
   const R = document.querySelector(rootSel); if (!R) return null;
   const vw = document.documentElement.clientWidth, vh = window.innerHeight;
@@ -40,7 +43,7 @@ const measure = (rootSel) => {
   const base = process.argv[2] || 'http://localhost:8765', out = process.argv[3] || '/tmp/uimobile'; fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch(); const errs = []; let bad = 0;
   const fresh = async (view) => {
-    const p = await (await b.newContext(devices[process.env.DEVICE || 'iPhone 13'])).newPage(); p.on('pageerror', (e) => errs.push(view + ': ' + e.message)); p.on('dialog', (d) => d.dismiss().catch(() => {}));
+    const p = await (await b.newContext(DEV[process.env.DEVICE || 'iPhone 13'])).newPage(); p.on('pageerror', (e) => errs.push(view + ': ' + e.message)); p.on('dialog', (d) => d.dismiss().catch(() => {}));
     await p.goto(base + '/index.html?demo=1'); await p.waitForTimeout(2600); if (process.env.THEME) await p.evaluate((t) => { document.documentElement.dataset.theme = t; }, process.env.THEME);
     if (view === 'geo') { await p.evaluate(() => [...document.querySelectorAll('button, a')].find((e) => /수원국/.test(e.textContent) && e.offsetParent)?.click()); await p.waitForTimeout(3500); }
     else if (view !== 'home') { await p.evaluate(() => document.querySelector('#btnAdmin')?.click()); await p.waitForTimeout(500); await p.evaluate((v) => document.querySelector(`#tabs [data-view="${v}"]`)?.click(), view); await p.waitForTimeout(1200); }
