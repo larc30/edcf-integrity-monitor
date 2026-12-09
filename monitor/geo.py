@@ -319,6 +319,76 @@ def fetch_alerts(get=httpx.get) -> dict:
     return out
 
 
+HISTORY_URL = "https://apis.data.go.kr/1262000/CountryHistoryService2/getCountryHistoryList2"
+HISTORY_PAGE = "https://www.0404.go.kr/bbs/travelAlertAjmt/{}/detail"
+
+
+def _pick(row: dict, names: tuple[str, ...], pat: str = "") -> str:
+    """칸 이름이 문서와 다를 수 있어 넓게 읽음: 정해 둔 이름 → 이름이 무늬에 맞는 칸"""
+    for k in names:
+        if str(row.get(k) or "").strip():
+            return str(row[k]).strip()
+    if pat:
+        for k, v in row.items():
+            if re.search(pat, k) and str(v or "").strip():
+                return str(v).strip()
+    return ""
+
+
+def _history_row(row: dict) -> dict:
+    """여행경보 조정 글 한 줄 → {title, at(YYYY-MM-DD), text(본문 앞부분), url}"""
+    text = _pick(row, ("txt_origin_cn",), r"txt|cn$|content")
+    if not text or "<" in text:
+        text = re.sub(r"<[^>]+>|&nbsp;", " ", text or _pick(row, ("html_origin_cn",), r"html"))
+    text = re.sub(r"\s+", " ", text).strip()
+    at = re.sub(r"[^0-9]", "", _pick(row, ("wrt_dt", "written_dt", "reg_dt"), r"dt$|date"))[:8]
+    aid = next((m.group(0) for v in row.values() for m in [re.fullmatch(r"ATC\d{6,}", str(v or "").strip())] if m), "")  # 글 번호 칸만 (첨부 주소 속 번호는 다른 글일 수 있음)
+    return {"title": _pick(row, ("title", "ttl", "sj"), r"title|subject")[:120], "at": f"{at[:4]}-{at[4:6]}-{at[6:8]}" if len(at) == 8 else "",
+            "text": text[:400], "url": HISTORY_PAGE.format(aid) if aid else ""}
+
+
+def fetch_history(codes: list[str], get=httpx.get) -> tuple[dict, dict]:
+    """나라마다 가장 최근 '여행경보 조정' 글(외교부 해외안전여행 공지: 조정 사유가 적힘). 반환: ({나라 코드: 글}, 칸 이름별 값 있는 줄 수)"""
+    key = config.MOFA_TRAVEL_KEY
+    if not key:
+        return {}, {}
+    keys: dict[str, int] = {}
+
+    def one(code: str):
+        q = {"serviceKey": key, "returnType": "JSON", "numOfRows": 100, "pageNo": 1, "cond[country_iso_alp2::EQ]": code}
+        r = get(HISTORY_URL, params=q, timeout=30)
+        r.raise_for_status()
+        j = r.json()
+        rows = _rows(j)
+        total = next((int(v) for v in _find(j, "totalCount") if str(v).isdigit()), 0)
+        if total > 100:  # 순서를 모르므로 마지막 쪽도 봄
+            r = get(HISTORY_URL, params={**q, "pageNo": (total + 99) // 100}, timeout=30)
+            r.raise_for_status()
+            rows += _rows(r.json())
+        rows = [x for x in rows if (x.get("country_iso_alp2") or "").upper() == code]
+        return code, rows
+
+    out: dict[str, dict] = {}
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        for code, rows in ex.map(one, codes):
+            for row in rows:
+                for k, v in row.items():
+                    if str(v or "").strip():
+                        keys[k] = keys.get(k, 0) + 1
+            best = max((_history_row(x) for x in rows), key=lambda h: h["at"], default=None)
+            if best and best["title"] and best["at"]:
+                out[code] = best
+    return out, keys
+
+
+def _find(j, name: str) -> list:
+    if isinstance(j, dict):
+        return ([j[name]] if name in j else []) + [x for v in j.values() for x in _find(v, name)]
+    if isinstance(j, list):
+        return [x for v in j for x in _find(v, name)]
+    return []
+
+
 # ---------- 2) USGS 지진 ----------
 USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson"
 
@@ -551,7 +621,18 @@ def update(projects: list[dict] | None = None, get=httpx.get, gnews=news.google_
     ex = ThreadPoolExecutor(max_workers=5)
     f_alerts, f_quakes, f_gdacs, f_who = ex.submit(fetch_alerts, get), ex.submit(fetch_quakes, tg, get), ex.submit(fetch_gdacs, tg, get), ex.submit(fetch_who, get)
     f_news = ex.submit(news_events, codes, gnews, naver)
+    # 여행경보 조정 글은 하루 한 번만 받음 (그 뒤 실행은 저장본 그대로)
+    today = datetime.now(KST).strftime("%Y-%m-%d")
+    f_hist = ex.submit(fetch_history, [c for c in codes if c != "KR"], get) if (prev.get("alert_notes_at") or "")[:10] != today else None
     ex.shutdown(wait=False)
+    if f_hist:
+        try:
+            notes, hkeys = f_hist.result()
+            res["alert_notes"], res["alert_note_keys"] = len(notes), hkeys
+            if notes or hkeys:
+                doc["alert_notes"], doc["alert_notes_at"] = notes, store.now_str()
+        except Exception as e:
+            res["alert_notes"] = f"오류 {type(e).__name__}"
     try:
         alerts = f_alerts.result()
         if alerts:

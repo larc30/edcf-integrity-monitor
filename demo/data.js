@@ -190,6 +190,7 @@ export function seed() {
             TZ: { level: 1, base: 1 }, MN: { level: 1, base: 1 }, VN: { level: 1, base: 1 }, KH: { level: 2, base: 2 }, UZ: { level: 1, base: 1 },
           },
           alert_log: [{ c: "KH", k: "base", from: 1, to: 2, at_ms: now - 60 * H }],
+          alert_notes: { KE: { title: "(데모 예시) 케냐 일부 지역 여행경보 상향 조정", at: "2026-10-14", text: "(데모 예시) 외교부는 최근 접경 지역의 치안 상황이 악화되어 해당 지역의 여행경보를 3단계로 상향 조정했다.", url: "https://www.0404.go.kr/" } },
           events: [
             ev("d1", "quake", "PH", 30, 7.4, 125.3, "필리핀 민다나오 다바오 북쪽 규모 6.8 지진", "USGS", { mag: 6.8, depth: 15 }),
             ev("d2", "flood", "BD", 52, 23.2, 90.9, "방글라데시 중부 폭우로 일부 지역 침수", "Google 뉴스"),
