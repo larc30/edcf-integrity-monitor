@@ -494,7 +494,7 @@ def news_events(codes: list[str], gnews=news.google_news, naver=news.naver_news)
             if all(any(lg in title[max(0, m.start() - 6):m.end() + 6] for lg in longer.get(name, ())) for m in re.finditer(re.escape(name), title)) and longer.get(name):
                 continue  # 더 긴 나라 이름의 일부로만 나옴 (인도 ↔ 인도네시아 · 기니 ↔ 파푸아뉴기니 · 말리 ↔ 소말리아)
             kind = classify(title)
-            ms = _ms(it.get("published_at") or "")
+            ms = it.get("published_ms") or _ms(it.get("published_at") or "")  # 발행 시각까지 (예전: 날짜만 읽어 모두 00:00)
             key = title.replace(" ", "")[:40]
             if not kind or ms < since:
                 continue
@@ -508,6 +508,8 @@ def news_events(codes: list[str], gnews=news.google_news, naver=news.naver_news)
                   "source": f"{it.get('via') or '뉴스'} · {it.get('source_name') or ''}".strip(" ·")}
             if _desc(it):
                 ev["desc"] = _desc(it)
+            if it.get("published_ms"):
+                ev["timed"] = True
             _place_event(ev)
             seen[key] = ev
             out.append(ev)
@@ -610,6 +612,9 @@ def update(projects: list[dict] | None = None, get=httpx.get, gnews=news.google_
     from . import analyzer
     merged.update({e["id"]: e for e in quakes + gd + who})
     for e in evs:
+        if e["id"] in merged and e.get("timed"):
+            merged[e["id"]]["at_ms"] = e["at_ms"]  # 날짜만 저장돼 있던 것(00:00)에 발행 시각을 채움
+        e.pop("timed", None)
         if e["id"] not in rej and e["id"] not in rv_no and not (merged.get(e["id"]) or {}).get("ai"):
             merged[e["id"]] = e
         elif e.get("desc") and e["id"] in merged and (merged[e["id"]].get("ai_v") or 1) < analyzer.EVENT_AI_V and e["id"] not in rv_ok:

@@ -117,6 +117,8 @@ const cname = (c) => GEO_COUNTRY[c]?.[0] || c || "국가 미상";
 const cen = (c) => GEO_COUNTRY[c]?.[1] || c || "Unknown";
 const rel = (ms) => { const h = (Date.now() - ms) / 3600e3; return h < 1 ? "방금" : h < 24 ? `${Math.floor(h)}시간 전` : `${Math.floor(h / 24)}일 전`; };
 const ymd = (ms) => new Date(ms + 9 * 3600e3).toISOString().slice(5, 16).replace("-", "/").replace("T", " ");
+// 예전에 날짜만 저장된 기사(시각이 꼭 자정)는 날짜만 보여 줌
+const evYmd = (e) => String(e.id || "").startsWith("news-") && (e.ms + 9 * 3600e3) % 86400e3 === 0 ? ymd(e.ms).slice(0, 5) : ymd(e.ms);
 const km = (a, b) => { const R = 6371, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 const evMs = (e) => e.at_ms || Date.parse(String(e.at || "").replace(" ", "T") + (String(e.at || "").length <= 10 ? "T00:00:00+09:00" : "+09:00")) || 0;
 
@@ -452,8 +454,8 @@ export async function renderGeo(opt = {}) {
         : `<button type="button" class="btn sm act-ok" data-evrv="ok">✓ 관련 있음</button><button type="button" class="btn sm act-no" data-evrv="no">✕ 관련 없음</button>`}</span>` : ""}</div>
       <div class="ev-title">${esc(e.title)}</div>
       ${e.note && !sameText(e.note, e.title) ? `<div class="ev-note">${esc(e.note)}</div>` : ""}
-      <div class="ev-src">${String(e.id || "").startsWith("news-") ? (e.ai ? `<span class="ev-ai" title="AI가 기사 내용을 보고 사업에 영향을 줄 수 있는 사건으로 판정">AI 판정</span> · ` : `<span class="ev-ai wait" title="단어로만 분류된 상태입니다. 다음 스캔 때 AI가 판정합니다">판정 전</span> · `) : ""}${esc(e.source || "-")} · ${ymd(e.ms)}${e.url ? ` · <a href="${esc(e.url)}" target="_blank" rel="noopener">원문 ↗</a>` : ""}${e.more?.length ? ` · <button type="button" class="ev-more" data-evmore>같은 내용 ${e.more.length}건 더</button>` : ""}</div>
-      ${e.more?.length ? `<div class="ev-dup hidden">${e.more.map((m) => `<div class="ev-dup-row">${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)}</a>` : esc(m.title)} <span>${esc(String(m.source || "").split(" · ").pop())} · ${ymd(m.ms)}</span></div>`).join("")}</div>` : ""}</div></div>`;
+      <div class="ev-src">${String(e.id || "").startsWith("news-") ? (e.ai ? `<span class="ev-ai" title="AI가 기사 내용을 보고 사업에 영향을 줄 수 있는 사건으로 판정">AI 판정</span> · ` : `<span class="ev-ai wait" title="단어로만 분류된 상태입니다. 다음 스캔 때 AI가 판정합니다">판정 전</span> · `) : ""}${esc(e.source || "-")} · ${evYmd(e)}${e.url ? ` · <a href="${esc(e.url)}" target="_blank" rel="noopener">원문 ↗</a>` : ""}${e.more?.length ? ` · <button type="button" class="ev-more" data-evmore>같은 내용 ${e.more.length}건 더</button>` : ""}</div>
+      ${e.more?.length ? `<div class="ev-dup hidden">${e.more.map((m) => `<div class="ev-dup-row">${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.title)}</a>` : esc(m.title)} <span>${esc(String(m.source || "").split(" · ").pop())} · ${evYmd(m)}</span></div>`).join("")}</div>` : ""}</div></div>`;
   $("#evFeed").innerHTML = shown.slice(0, 40).map(evCard).join("")
     || `<div class="ok-box">${ui.type || ui.lv || selC ? "이 조건에 맞는 이벤트가 없습니다" : `${pl} 수원국 이벤트가 없습니다`}</div>`;
   if (shown.length > 40) $("#evFeed").insertAdjacentHTML("beforeend", `<div class="muted small">최근 40건만 보여줍니다 (전체 ${shown.length}건)</div>`);
@@ -517,13 +519,13 @@ const fmtKm = (d) => d < 10 ? "10km 안" : `${Math.round(d)}km`;
 const evKey = (e) => String(e.title || "").replace(new RegExp(`${cname(e.country)}|${cen(e.country)}`, "gi"), "").replace(/[^0-9a-zA-Z가-힣]/g, "").toLowerCase();
 const grams = (t) => { const g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };
 const nums = (e) => new Set(String(e.title || "").match(/\d[\d,.]*\s?(?:만\s?)?[가-힣a-zA-Z%]{1,3}/g)?.map((x) => x.replace(/\s/g, "")) || []);
-// 요약이 제목을 다시 말한 것이면 제목만 보여 줌 (요약 글자 조각의 절반 이상이 제목에 있음)
+// 요약이 제목을 다시 말한 것이면 제목만 보여 줌 (요약 글자 조각의 42% 이상이 제목에 있음 · 조사만 붙인 요약도 걸리게 50%에서 낮춤)
 const flat = (t) => String(t || "").replace(/[^0-9a-zA-Z가-힣]/g, "").toLowerCase();
 function sameText(note, title) {
   const a = grams(flat(note)), b = grams(flat(title));
   if (!a.size || !b.size) return false;
   let hit = 0; a.forEach((x) => { if (b.has(x)) hit++; });
-  return hit / Math.min(a.size, b.size) >= 0.5;
+  return hit / Math.min(a.size, b.size) >= 0.42;
 }
 // 자연재해·감염병은 같은 나라·같은 종류·이틀 안이면 같은 사건으로 봄 (제목이 달라도: 피해액 41조원 / 300억 달러 / 288만 헥타르)
 const ONE_EVENT = new Set(["fire", "flood", "storm", "volcano", "quake", "disease"]);
@@ -796,7 +798,7 @@ function drawMap(pins, evs, risk, fitPts) {
     const dim = (ui.lv && risk[e.country]?.lv !== ui.lv) || (f && !nearIds.has(e.id));
     const d = f ? near.find((x) => x.id === e.id)?.d : null;
     const m = L.marker([e.lat, e.lng], { icon: L.divIcon({ className: "", html: `<div class="gev ${fresh ? "fresh" : ""} ${big ? "big" : ""} ${dim ? "dim" : ""}" style="--ec:${color}">${icon(e.type)}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 100 })
-      .bindPopup(`<div class="gpop"><div class="gpop-h" style="color:${color}">${icon(e.type)}<b>${ctx.esc(label)}</b><span>${ctx.esc(cen(e.country))}${e.mag ? ` · M${(+e.mag).toFixed(1)}` : ""}</span></div><div class="gpop-t">${ctx.esc(e.title)}</div><div class="gpop-s">${d != null ? `<b>사업지에서 ${fmtKm(d)}</b> · ` : ""}${ctx.esc(e.source || "-")} · ${ymd(e.ms)} (${rel(e.ms)})${e.url ? ` · <a href="${ctx.esc(e.url)}" target="_blank" rel="noopener">원문 ↗</a>` : ""}</div></div>`, { maxWidth: 300 })
+      .bindPopup(`<div class="gpop"><div class="gpop-h" style="color:${color}">${icon(e.type)}<b>${ctx.esc(label)}</b><span>${ctx.esc(cen(e.country))}${e.mag ? ` · M${(+e.mag).toFixed(1)}` : ""}</span></div><div class="gpop-t">${ctx.esc(e.title)}</div><div class="gpop-s">${d != null ? `<b>사업지에서 ${fmtKm(d)}</b> · ` : ""}${ctx.esc(e.source || "-")} · ${evYmd(e)} (${rel(e.ms)})${e.url ? ` · <a href="${ctx.esc(e.url)}" target="_blank" rel="noopener">원문 ↗</a>` : ""}</div></div>`, { maxWidth: 300 })
       .addTo(layers.ev);
     evMarkers[e.id] = m;
   });

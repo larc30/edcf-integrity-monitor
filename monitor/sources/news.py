@@ -11,7 +11,7 @@ from urllib.parse import quote_plus, urlparse
 import httpx
 
 from .. import config
-from ..textutil import parse_date, strip_html
+from ..textutil import parse_date, parse_ms, strip_html
 
 log = logging.getLogger(__name__)
 
@@ -151,6 +151,7 @@ def naver_news(query: str, display: int | None = None, sort: str = "date") -> li
                 "url": url,
                 "naver_url": _http(it.get("link")),
                 "published_at": parse_date(it.get("pubDate")),
+                "published_ms": parse_ms(it.get("pubDate")),
                 "source_name": _domain(url),
                 "via": "네이버 뉴스",
             }
@@ -179,6 +180,7 @@ def google_news(query: str, lang: str = "ko", limit: int | None = None) -> list[
                 "snippet": strip_html(item.findtext("description") or "")[:400],
                 "url": _http(item.findtext("link")),
                 "published_at": parse_date(item.findtext("pubDate")),
+                "published_ms": parse_ms(item.findtext("pubDate")),
                 "source_name": source_name or _domain(source_home),
                 "via": "Google News",
             }
