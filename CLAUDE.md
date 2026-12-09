@@ -187,7 +187,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - 화면: Playwright 로 `?demo=1`. 속도는 `tools/uicheck/idle.js`(CPU 를 느리게 해 가만히 있을 때의 주 스레드 사용량).
 
 ## 자료
-- 발표 자료(Slides Artifact): https://claude.ai/artifact/P8sKcUGGNPhx8tiRM22g61 — 사용자가 직접 고친 판이 있으므로 고칠 때는 반드시 Artifact read 로 최신본을 받아 그 위에서. 밝은 톤, 화면 캡처는 다크, 가운뎃점(·)과 ● 안 씀.
+- 발표 자료(Slides Artifact) = 「EDCF RADAR 보고」 https://claude.ai/artifact/9hpmrofwVoEppieyJVuFYt (11장 · 2026-12-09 기준 최신). 순서: 배경 설명 → 시연(동영상) → 시스템 설명, 시연 대본은 발표 메모에 안 넣음. 사용자가 직접 고친 판이 있으므로 고칠 때는 반드시 Artifact read 로 최신본을 받아 그 위에서. 밝은 톤, 화면 캡처는 다크, 가운뎃점(·)과 ● 안 씀. 내려받은 파일에서 글자 옆 알약이 붙어 보이므로 한 줄 안의 표시는 색 글자로. 예전 판 「EDCF RADAR 소개」(P8sKcUGGNPhx8tiRM22g61, 11월 18일)는 안 씀.
 - 설계도(Artifact): https://claude.ai/artifact/JtxkBSsA5KA4Z2b57Nd8tU · 새로 세우는 순서: docs/HACKATHON.md · 함수 배포: docs/INSTANT.md
 - 팀 매뉴얼 기준: 필요자료 = 사업자번호·영문명. ① EXIMIIS 부정당업자 ② MDB 5곳 영문명 조회 후 국적 한국 확인 ③ 나라장터 부정당제재(제재정지면 확인 필요).
 
