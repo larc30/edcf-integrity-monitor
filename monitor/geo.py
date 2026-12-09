@@ -12,6 +12,7 @@
 공개 로그에는 건수만 남긴다.
 """
 import hashlib
+import html
 import logging
 import math
 import json
@@ -335,15 +336,22 @@ def _pick(row: dict, names: tuple[str, ...], pat: str = "") -> str:
     return ""
 
 
+def _clean(t: str) -> str:
+    """글 속 태그와 문자 표기(&amp; · &nbsp; · &lt;p&gt; …)를 떼고 한 줄로"""
+    for _ in range(2):  # 표기가 두 번 감싸진 글도 있음 (&amp;nbsp;)
+        t = re.sub(r"<[^>]+>", " ", html.unescape(t or ""))
+    return re.sub(r"\s+", " ", t.replace("\xa0", " ")).strip()
+
+
+HISTORY_V = 2  # 읽는 방식을 고치면 올림 → 그날 이미 받았어도 다시 받음
+
+
 def _history_row(row: dict) -> dict:
     """여행경보 조정 글 한 줄 → {title, at(YYYY-MM-DD), text(본문 앞부분), url}"""
-    text = _pick(row, ("txt_origin_cn",), r"txt|cn$|content")
-    if not text or "<" in text:
-        text = re.sub(r"<[^>]+>|&nbsp;", " ", text or _pick(row, ("html_origin_cn",), r"html"))
-    text = re.sub(r"\s+", " ", text).strip()
+    text = _clean(_pick(row, ("txt_origin_cn",), r"txt|cn$|content")) or _clean(_pick(row, ("html_origin_cn",), r"html"))
     at = re.sub(r"[^0-9]", "", _pick(row, ("wrt_dt", "written_dt", "reg_dt"), r"dt$|date"))[:8]
     aid = next((m.group(0) for v in row.values() for m in [re.fullmatch(r"ATC\d{6,}", str(v or "").strip())] if m), "")  # 글 번호 칸만 (첨부 주소 속 번호는 다른 글일 수 있음)
-    return {"title": _pick(row, ("title", "ttl", "sj"), r"title|subject")[:120], "at": f"{at[:4]}-{at[4:6]}-{at[6:8]}" if len(at) == 8 else "",
+    return {"title": _clean(_pick(row, ("title", "ttl", "sj"), r"title|subject"))[:120], "at": f"{at[:4]}-{at[4:6]}-{at[6:8]}" if len(at) == 8 else "",
             "text": text[:400], "url": HISTORY_PAGE.format(aid) if aid else ""}
 
 
@@ -623,14 +631,14 @@ def update(projects: list[dict] | None = None, get=httpx.get, gnews=news.google_
     f_news = ex.submit(news_events, codes, gnews, naver)
     # 여행경보 조정 글은 하루 한 번만 받음 (그 뒤 실행은 저장본 그대로)
     today = datetime.now(KST).strftime("%Y-%m-%d")
-    f_hist = ex.submit(fetch_history, [c for c in codes if c != "KR"], get) if (prev.get("alert_notes_at") or "")[:10] != today else None
+    f_hist = ex.submit(fetch_history, [c for c in codes if c != "KR"], get) if (prev.get("alert_notes_at") or "")[:10] != today or prev.get("alert_notes_v") != HISTORY_V else None
     ex.shutdown(wait=False)
     if f_hist:
         try:
             notes, hkeys = f_hist.result()
             res["alert_notes"], res["alert_note_keys"] = len(notes), hkeys
             if notes or hkeys:
-                doc["alert_notes"], doc["alert_notes_at"] = notes, store.now_str()
+                doc["alert_notes"], doc["alert_notes_at"], doc["alert_notes_v"] = notes, store.now_str(), HISTORY_V
         except Exception as e:
             res["alert_notes"] = f"오류 {type(e).__name__}"
     try:
