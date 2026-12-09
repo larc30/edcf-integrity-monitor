@@ -55,6 +55,14 @@ def parse_date(s: str) -> str:
     return s[:10]
 
 
+def parse_ms(s: str) -> int:
+    """RFC822(pubDate) -> 발행 시각(밀리초). 시각을 못 읽으면 0"""
+    try:
+        return int(parsedate_to_datetime(s).timestamp() * 1000)
+    except Exception:
+        return 0
+
+
 def dedup_key(title: str, url: str = "") -> str:
     """같은 기사가 여러 매체/URL로 들어와도 제목 기준으로 중복 제거"""
     t = re.sub(r"\s*[-|]\s*[^-|]{1,30}$", "", title or "")  # ' - 연합뉴스' 같은 매체 꼬리 제거

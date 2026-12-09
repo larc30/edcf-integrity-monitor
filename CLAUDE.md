@@ -58,9 +58,9 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - 배지 색: 밝은 화면 경고 #D92D20/흰 · 주의 #F57C00/#2B1400 · 참고 #E2E8F0/#475569, 어두운 화면 #FF5A5F · #FF9F1C · #334155/#CBD5E1 (style.css .badge ↔ report.BADGE ↔ app.js BF).
 - 수원국(geo.js siteRisk · GEO_RULES): 사업지마다 정하고 나라 등급 = 그 나라 사업 중 가장 높은 것.
   - 경고 = 사업지 여행경보 3·4단계 · 전 지역 특별여행주의보 · 예상 진도 6+ 지진(7일) · 50km 안 테러·분쟁(14일) · GDACS 빨강 300km(7일)
-  - 주의 = 사업지 2단계 · 일부 지역 특별여행주의보 · 예상 진도 5 지진(7일) · 200km 안 테러·분쟁(14일) · 100km 안 홍수·태풍·산불·화산(7일) · 50km 안 시위·감염병(7일) · GDACS 주황 300km(7일) · WHO 발표(같은 나라 30일)
+  - 주의 = 사업지 2단계 · 일부 지역 특별여행주의보 · 예상 진도 5 지진(7일) · 200km 안 테러·분쟁(14일) · 100km 안 홍수·태풍·산불·화산(7일) · 50km 안 시위·감염병·치안(7일) · GDACS 주황 300km(7일) · WHO 발표(같은 나라 30일)
   - 여행경보는 '사업지 단계'(siteAlert): 고른 단계(projects.alert_lv) → 핀·도시가 GEO_ZONES·문구 속 도시 30km 안(도시 이름 뒤에 구역 이름이 붙으면 그 구역만) → 사업명 글자 → 없으면 나머지 지역 단계.
-  - 예상 진도 = siteMMI(Atkinson & Wald 2007). 정치·선거는 등급에 안 넣음. 다른 나라의 분쟁·테러·시위·정치·감염병은 가까워도 잇지 않음(제목에 사업 나라가 같이 나오는 분쟁·테러만 예외 · concerns). 자리를 못 찾은 '나라 단위' 사건은 거리 규칙에서 빠짐.
+  - 예상 진도 = siteMMI(Atkinson & Wald 2007). 정치·선거는 등급에 안 넣음. 다른 나라의 분쟁·테러·시위·치안·정치·감염병은 가까워도 잇지 않음(제목에 사업 나라가 같이 나오는 분쟁·테러만 예외 · concerns). 자리를 못 찾은 '나라 단위' 사건은 거리 규칙에서 빠짐.
 
 ## 스캔 (monitor/scanner.py · run.py)
 | 언제 | 대상 | 업체명 검색 | 수원국 |
@@ -96,8 +96,9 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - meta/geo 문서 하나(대시보드 읽기 1회): alerts(여행경보) · alert_log(변경 기록 30일) · events(1년 보관, 최대 300건) · rejected.
 - 여행경보: 공공데이터포털 외교부 여행경보 + 특별여행주의보(DATA_GO_KR_KEY 같이 씀). 특별여행주의보는 발령 내용 칸(evacuate_rcmnd_remark 등)에 글이 있는 줄만 발령으로 봄.
 - 지진: USGS 규모 5.5 이상(QUAKE_MIN), 화면에서도 실시간으로 한 번 더(못 받으면 저장본, 10분 뒤 재시도). GDACS: 태풍·홍수·화산·산불 주황·빨강. WHO Disease Outbreak News(제목은 AI 로 한국어 한 줄).
-- 뉴스: 사업이 있는 나라마다 Google·네이버 '나라 이름 + 사건 단어', 최근 14일, 제목에 나라 이름이 있는 것만(더 긴 나라 이름의 일부로만 나오면 뺌: 인도 ↔ 인도네시아) → AI 가 사업에 영향 줄 사건만 남기고 종류(지금 벌어지는 일 기준)·요약·지명(place)·같은 사건(same)을 줌 → 2차 판정. 칼럼·해설·전망은 제외.
-- 사건의 자리: 제목 속 도시 → AI 지명을 cities.json 에서 찾음 → 못 찾으면 나라 단위(지도에 안 찍고 거리 규칙에서 빠짐).
+- 뉴스: 사업이 있는 나라마다 Google·네이버 '나라 이름 + 사건 단어'(NEWS_QUERY_WORDS + 치안용 CRIME_QUERY_WORDS: 네이버는 따로 한 번 더), 최근 14일, 제목에 나라 이름이 있는 것만(더 긴 나라 이름의 일부로만 나오면 뺌: 인도 ↔ 인도네시아) → AI 가 사업에 영향 줄 사건만 남기고 종류(지금 벌어지는 일 기준)·요약·지명(place)·같은 사건(same)을 줌 → 2차 판정. 칼럼·해설·전망은 제외.
+- 치안(crime, 2026-12-09 사용자 결정): 갱단·마약 조직·무장 괴한의 총격·습격·납치. 테러와 따로 두고 시위·감염병과 같은 기준(50km 안 7일 주의), 이벤트 요약에서는 '분쟁·테러·치안' 묶음. 경찰 단속·개인 범죄는 AI 가 거름.
+- 사건의 자리: 제목 속 도시 → AI 지명을 cities.json 에서 찾음(줄여 적은 이름은 그 이름으로 시작하는 가장 큰 도시) → 못 찾으면 나라 단위(지도에 안 찍고 거리 규칙에서 빠짐).
 - 담당자 판단: meta/geo_reviews.r{이벤트 id}. ✕ 는 목록·지도·등급에서 바로 빠지고 최근 사례가 AI 예시로 감.
 - 나라 192개: 수원국 101개국 + 그 밖 91개국(2026-11-30 사용자: 수원국이 아니어도 나라와 주요 도시는 고를 수 있게 · geo.js 의 '// 수원국이 아닌 나라' 줄 아래). app.js COUNTRY ↔ geo.js GEO_COUNTRY·ISO_NUM ↔ geo.py COUNTRY 세 곳을 같게(GEO_CITY·geo.py CITY 의 한글 도시는 수원국 것만: 사업명 글자와 맞춰 보는 데 쓰여 짧은 이름을 함부로 넣지 않음). 나라를 더하면 `tools/build_cities.py` 로 assets/cities.json 을 다시 만듦(GeoNames · 수원국은 인구 1천 이상, 그 밖 나라는 5만 이상 + 작은 나라도 큰 도시 세 곳 · 192개국 68,195곳 2.2MB, 도시 칸을 처음 누를 때만 받음) + app.js 의 `cities.json?v=` 올림. 핀이 어느 나라인지는 세계 지도 경계로 판단(geo.js countryAt: world-50m.json 의 나라 경계 안인지 · 속령은 본국으로, 예: 프랑스령 기아나 = 프랑스), 바다·작은 섬이라 경계에 안 잡히면 100km 안 도시의 나라(ccAt). 핀이 수원국 밖인지(siteMismatch)도 같은 순서. 가장 가까운 도시로 어림하던 방식은 국경 근처·속령에서 틀려서 바꿈(2026-11-30).
 
@@ -187,7 +188,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - 화면: Playwright 로 `?demo=1`. 속도는 `tools/uicheck/idle.js`(CPU 를 느리게 해 가만히 있을 때의 주 스레드 사용량).
 
 ## 자료
-- 발표 자료(Slides Artifact): https://claude.ai/artifact/P8sKcUGGNPhx8tiRM22g61 — 사용자가 직접 고친 판이 있으므로 고칠 때는 반드시 Artifact read 로 최신본을 받아 그 위에서. 밝은 톤, 화면 캡처는 다크, 가운뎃점(·)과 ● 안 씀.
+- 발표 자료(Slides Artifact) = 「EDCF RADAR 보고」 https://claude.ai/artifact/9hpmrofwVoEppieyJVuFYt (11장 · 2026-12-09 기준 최신). 순서: 배경 설명 → 시연(동영상) → 시스템 설명, 시연 대본은 발표 메모에 안 넣음. 사용자가 직접 고친 판이 있으므로 고칠 때는 반드시 Artifact read 로 최신본을 받아 그 위에서. 밝은 톤, 화면 캡처는 다크, 가운뎃점(·)과 ● 안 씀. 내려받은 파일에서 글자 옆 알약이 붙어 보이므로 한 줄 안의 표시는 색 글자로. 예전 판 「EDCF RADAR 소개」(P8sKcUGGNPhx8tiRM22g61, 11월 18일)는 안 씀.
 - 설계도(Artifact): https://claude.ai/artifact/JtxkBSsA5KA4Z2b57Nd8tU · 새로 세우는 순서: docs/HACKATHON.md · 함수 배포: docs/INSTANT.md
 - 팀 매뉴얼 기준: 필요자료 = 사업자번호·영문명. ① EXIMIIS 부정당업자 ② MDB 5곳 영문명 조회 후 국적 한국 확인 ③ 나라장터 부정당제재(제재정지면 확인 필요).
 

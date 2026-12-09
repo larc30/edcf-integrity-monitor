@@ -109,7 +109,7 @@ def _src(f: dict) -> str:
 LOGO_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "mail-logo.png")
 LOGO_URL = lambda: str(config.DASHBOARD_URL or "").rstrip("/") + "/assets/mail-logo.png"
 
-GEO_KO = {"quake": "지진", "storm": "태풍", "flood": "홍수", "volcano": "화산", "fire": "산불", "disease": "감염병", "war": "분쟁", "terror": "테러", "unrest": "시위"}
+GEO_KO = {"quake": "지진", "storm": "태풍", "flood": "홍수", "volcano": "화산", "fire": "산불", "disease": "감염병", "war": "분쟁", "terror": "테러", "unrest": "시위", "crime": "치안"}
 
 
 def build() -> tuple[str, str, list[str]]:

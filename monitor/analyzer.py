@@ -287,14 +287,14 @@ def _review(client, user_head: str, payload: list[dict], first: dict) -> dict:
 
 
 # ---------- 수원국 이벤트 뉴스 판정 ----------
-EVENT_AI_V = 5  # 판정 지침을 고치면 올림: 예전 지침으로 판정한 뉴스 이벤트를 한 번 다시 판정 (geo.update)
-EVENT_TYPES = ("quake", "war", "terror", "unrest", "flood", "storm", "fire", "volcano", "politics", "disease")
+EVENT_AI_V = 6  # 판정 지침을 고치면 올림: 예전 지침으로 판정한 뉴스 이벤트를 한 번 다시 판정 (geo.update)
+EVENT_TYPES = ("quake", "war", "terror", "unrest", "crime", "flood", "storm", "fire", "volcano", "politics", "disease")
 
 
 class EventJudgement(BaseModel):
     idx: int
     affects_project: bool
-    type: Literal["quake", "war", "terror", "unrest", "flood", "storm", "fire", "volcano", "politics", "disease", "none"]
+    type: Literal["quake", "war", "terror", "unrest", "crime", "flood", "storm", "fire", "volcano", "politics", "disease", "none"]
     summary_ko: str
     same_as: str = ""  # 같은 사건을 다룬 것: 이미 있는 이벤트면 "K번호", 이번 목록의 다른 기사면 "N번호", 없으면 빈칸
     place: str = ""  # 사건이 일어난 도시·지역 이름(영어 표기). 제목·요약문에 지명이 없으면 빈칸
@@ -320,14 +320,19 @@ EVENT_PROMPT = """당신은 한국수출입은행 EDCF(대외경제협력기금)
 각 기사에 대해:
 1. affects_project: 아래에 해당하면 true, 아니면 false. 확신이 없으면 false.
    - true: 그 나라에서 지금 일어났거나 진행 중인 지진·홍수·태풍·산불·화산·감염병 유행, 테러·무력 충돌·쿠데타·계엄,
-     대규모 시위·폭동, 정권 교체·선거(선거 일정·결과·불복)·탄핵·의회 해산처럼 사업 추진에 영향을 줄 정치 변화
+     대규모 시위·폭동, 정권 교체·선거(선거 일정·결과·불복)·탄핵·의회 해산처럼 사업 추진에 영향을 줄 정치 변화,
+     무장 조직(갱단·마약 카르텔·무장 괴한)의 총격전·습격·납치·탈옥처럼 그 지역의 치안이 흔들리는 사건
    - false: 그 나라 이야기가 아닌 것(한국·제3국 사건에 나라 이름만 언급), 과거 사건의 회고·기념, 훈련·대비·예보 수준,
-     영화·스포츠·비유적 표현('수주 전쟁' 등), 개인 범죄·단순 사고, 지원·기부·협력 소식,
+     영화·스포츠·비유적 표현('수주 전쟁' 등), 개인 범죄(살인·절도·사기·개인 간 다툼)·단순 사고,
+     경찰·당국의 단속·수색·체포 소식('도박장 급습', '마약 조직 검거'), 지원·기부·협력 소식,
      사설·칼럼·기고·연재·기획·해설·전망처럼 정세를 풀어 쓴 글(제목에 구체적인 사건이 없고 흐름·배경을 말하는 것,
      예: 'OO으로 확산되는 테러와의 전쟁', 'OO 정국 어디로 가나'), 증시·환율·원자재 시황, 책·영화·다큐 소개, 인터뷰.
      제목만으로 '최근에 실제로 일어난 사건'(무엇이 일어났는지)이 드러나지 않으면 false
-2. type: quake(지진) war(분쟁·전쟁·쿠데타) terror(테러·폭발) unrest(시위·소요·계엄) flood(홍수·산사태) storm(태풍)
-   fire(산불) volcano(화산) politics(선거·정권 교체 등 정치 변화) disease(감염병). affects_project 가 false 면 none.
+2. type: quake(지진) war(분쟁·전쟁·쿠데타) terror(테러·폭발) unrest(시위·소요·계엄) crime(무장 조직의 총격·습격·납치 등 치안)
+   flood(홍수·산사태) storm(태풍) fire(산불) volcano(화산) politics(선거·정권 교체 등 정치 변화) disease(감염병).
+   affects_project 가 false 면 none.
+   terror 와 crime: 정치·이념·종교 목적의 공격이나 불특정 다수를 노린 폭탄·자폭은 terror,
+   갱단·마약 조직·무장 강도가 이권·구출·보복을 위해 벌인 총격·습격·납치는 crime 입니다.
    종류는 '지금 벌어지는 일'로 고릅니다(배경·원인이 아님). 예: 홍수 대응에 항의하는 시위 → unrest(홍수가 아님),
    지진 뒤 약탈·폭동 → unrest, 선거 결과에 불복한 유혈 충돌 → unrest, 감염병 방역에 반발한 시위 → unrest.
    재난 자체(침수·피해·대피)가 기사의 중심일 때만 그 재난 종류로 고릅니다.
@@ -356,7 +361,9 @@ keep=false (걸러 냄):
 - 칼럼·사설·기고·해설·전망·인터뷰·르포·기획처럼 사건이 아니라 정세를 풀어 쓴 글, 증시·환율·원자재 시황, 책·영화 소개
 - 지원·기부·구호·협력·방문·회담 소식, 개인 범죄·단순 사고, 스포츠·연예, 비유적 표현
 - 제목만으로 '무슨 일이 일어났는지'가 드러나지 않는 것
-keep=true: 그 나라에서 최근 실제로 일어났거나 진행 중인 재난·감염병 유행·무력 충돌·테러·대규모 시위·정변·선거 같은 사건.
+- 경찰·당국의 단속·수색·체포 소식
+keep=true: 그 나라에서 최근 실제로 일어났거나 진행 중인 재난·감염병 유행·무력 충돌·테러·대규모 시위·정변·선거 같은 사건,
+무장 조직(갱단·마약 카르텔·무장 괴한)의 총격전·습격·납치처럼 치안이 흔들리는 사건.
 확신이 없으면 keep=false. [담당자가 판단한 사례]가 함께 오면 그 판단을 따릅니다."""
 
 
