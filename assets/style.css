@@ -3346,3 +3346,4 @@ html.lite .geo-map .cn, html.lite .geo-map .cpn, html.lite .geo-map .pin-lb { tr
   input[type=checkbox]:checked { border-color: var(--accent); background-color: var(--accent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.2 6.3l2.5 2.5 5.1-5.6' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   input[type=checkbox]:disabled { opacity: .45; }
 }
+.gc-al a { color: var(--accent-2, var(--accent)); text-decoration: none; white-space: nowrap; } .gc-al a:hover { text-decoration: underline; }
