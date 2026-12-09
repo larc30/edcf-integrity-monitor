@@ -68,6 +68,7 @@ export const GEO_TYPES = {
   war: ["분쟁·전쟁", "#EF4444", '<path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="M5 14l4 4"/><path d="M7 17l-3 3"/><path d="M3 19l2 2"/>'],
   terror: ["테러·폭발", "#E11D48", '<path d="M12 2l1.8 4.6L18 4l-1.4 4.8L21.5 10l-4.2 2.4L20 17l-4.8-1.2L13 21l-1.8-4.4L7 19l.8-4.8L3 13l4-2.6L5 6l4.6 1.4z"/>'],
   unrest: ["시위·소요", "#A855F7", '<path d="M3 11l15-6v14L3 13z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/><path d="M21 9v6"/>'],
+  crime: ["치안", "#EC4899", '<path d="M7 18v-6a5 5 0 0 1 10 0v6"/><path d="M5 21h14v-3H5z"/><path d="M12 2v2"/><path d="M4.2 5.2l1.4 1.4"/><path d="M19.8 5.2l-1.4 1.4"/>'],
   flood: ["홍수", "#3B82F6", '<path d="M2 6c2 0 2-1.5 4-1.5S8 6 10 6s2-1.5 4-1.5S16 6 18 6s2-1.5 4-1.5"/><path d="M2 12c2 0 2-1.5 4-1.5S8 12 10 12s2-1.5 4-1.5S16 12 18 12s2-1.5 4-1.5"/><path d="M2 18c2 0 2-1.5 4-1.5S8 18 10 18s2-1.5 4-1.5S16 18 18 18s2-1.5 4-1.5"/>'],
   storm: ["태풍", "#06B6D4", '<circle cx="12" cy="12" r="2"/><path d="M19 7c-1.5-2.5-4.2-4-7-4-4.4 0-8 3.6-8 8"/><path d="M5 17c1.5 2.5 4.2 4 7 4 4.4 0 8-3.6 8-8"/>'],
   fire: ["산불", "#F97316", '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.1 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'],
@@ -76,7 +77,7 @@ export const GEO_TYPES = {
   disease: ["감염병", "#22C55E", '<circle cx="12" cy="12" r="5"/><path d="M12 7V3M12 21v-4M7 12H3M21 12h-4M8.5 8.5 6 6M18 18l-2.5-2.5M15.5 8.5 18 6M6 18l2.5-2.5"/>'],
 };
 // 이벤트 요약에서 보여 주는 묶음 (누르면 그 묶음만 보임). 등급 기준(GEO_RULES)은 원래 종류 그대로 씀
-export const GEO_GROUPS = { quake: ["지진·화산", ["quake", "volcano"]], war: ["분쟁·테러", ["war", "terror"]], unrest: ["시위·정치", ["unrest", "politics"]], flood: ["기상재해", ["flood", "storm", "fire"]], disease: ["감염병", ["disease"]] };
+export const GEO_GROUPS = { quake: ["지진·화산", ["quake", "volcano"]], war: ["분쟁·테러·치안", ["war", "terror", "crime"]], unrest: ["시위·정치", ["unrest", "politics"]], flood: ["기상재해", ["flood", "storm", "fire"]], disease: ["감염병", ["disease"]] };
 const inGroup = (e, g) => !g || (GEO_GROUPS[g]?.[1] || [g]).includes(e.type);
 const icon = (t) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${GEO_TYPES[t][2]}</svg>`;
 const ibadge = (t, cls = "") => `<span class="ico ${cls}" style="--ec:${GEO_TYPES[t][1]}" title="${GEO_TYPES[t][0]}">${icon(t)}</span>`;
@@ -95,7 +96,7 @@ export const GEO_RULES = [
   { lv: "orange", types: ["quake"], mmi: 5, days: 7, text: "지진: 사업지 예상 진도 5 (거의 모든 사람이 느끼고 물건이 떨어지는 흔들림)" },
   { lv: "orange", types: ["terror", "war"], km: 200, days: 14, text: "테러, 분쟁 (같은 지역권)" },
   { lv: "orange", types: ["flood", "storm", "fire", "volcano"], km: 100, days: 7, text: "홍수, 태풍, 산불, 화산" },
-  { lv: "orange", types: ["unrest", "disease"], km: 50, days: 7, text: "시위, 감염병" },
+  { lv: "orange", types: ["unrest", "disease", "crime"], km: 50, days: 7, text: "시위, 감염병, 치안" },
   { lv: "orange", types: ["storm", "flood", "volcano", "fire"], gdacs: "Orange", km: 300, days: 7, text: "GDACS 주황 경보 (태풍, 홍수, 화산, 산불)" },
   { lv: "orange", types: ["disease"], who: true, country: true, days: 30, text: "WHO 감염병 발생 발표 (같은 나라)" },
 ];
@@ -249,9 +250,9 @@ export function siteMMI(mag, dKm, depth = 10) {
   return Math.max(1, Math.min(12, v));
 }
 // 사업지 등급 = 여행경보 + 사업지 둘레 사건 (GEO_RULES). 이유는 높은 등급부터
-// 다른 나라에서 난 사건은 거리가 가까워도 이 사업에 잇지 않음(2026-11-25 사용자 결정): 사람이 일으킨 사건(분쟁·테러·시위·정치·감염병)만 해당
+// 다른 나라에서 난 사건은 거리가 가까워도 이 사업에 잇지 않음(2026-11-25 사용자 결정): 사람이 일으킨 사건(분쟁·테러·시위·치안·정치·감염병)만 해당
 // 예외 = 제목·요약에 이 나라 이름이 같이 나오는 분쟁·테러(두 나라 사이의 전쟁·국경 충돌). 지진·태풍·홍수·화산·산불은 국경과 무관하게 거리로 봄
-const BORDER_TYPES = ["war", "terror", "unrest", "politics", "disease"];
+const BORDER_TYPES = ["war", "terror", "unrest", "crime", "politics", "disease"];
 const namesCountry = (e, c) => { const t = `${e.title || ""} ${e.title_en || ""} ${e.note || ""}`.toLowerCase(); return [cname(c), cen(c)].some((n) => n && n !== c && t.includes(String(n).toLowerCase())); };
 export const concerns = (e, country) => !country || !e.country || e.country === country || !BORDER_TYPES.includes(e.type) || ((e.type === "war" || e.type === "terror") && namesCountry(e, country));
 export function siteRisk(pt, country, evs, alerts, opt = {}) {
@@ -343,7 +344,7 @@ export async function renderGeo(opt = {}) {
   Object.values(byLv).forEach((l) => l.sort((a, b) => moved(b) - moved(a) || cname(a).localeCompare(cname(b), "ko"))); // 달라진 나라 먼저
   const tip = `<div class="tip-p">사업지마다 정하고, 나라는 그 가운데 가장 높은 등급입니다.</div>
     <div class="tip-grid lv"><span class="badge red">경고</span><span>여행경보 3·4단계 · 진도 6 이상 지진 · 50km 안 테러·분쟁</span>
-    <span class="badge orange">주의</span><span>여행경보 2단계 · 진도 5 지진 · 200km 안 테러·분쟁 · 100km 안 재난 · 50km 안 시위·감염병</span>
+    <span class="badge orange">주의</span><span>여행경보 2단계 · 진도 5 지진 · 200km 안 테러·분쟁 · 100km 안 재난 · 50km 안 시위·감염병·치안</span>
     <span class="badge none">정상</span><span>그 밖</span></div>`;
   $("#gboard").innerHTML = `<div class="card-head"><h2>수원국 등급 ${info(tip)}</h2></div>`
     + ["red", "orange", "none"].map((lv) => {

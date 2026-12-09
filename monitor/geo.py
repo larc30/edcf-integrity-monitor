@@ -86,6 +86,7 @@ CITY = {
 }
 # 이벤트 종류 → 제목에서 찾을 단어 (위에서부터 먼저 맞는 것). 지진은 USGS 로 따로 받지만 뉴스에서도 잡음
 EVENT_WORDS = [
+    ("crime", ("갱단", "카르텔", "마약 조직", "마약조직", "마약왕", "cartel")),  # 치안(2026-12-09): 무장 조직의 총격·습격. 테러·분쟁과 따로 봄
     ("terror", ("테러", "폭탄", "자폭", "폭발 사건", "총격", "납치", "terror", "bomb", "suicide attack", "gunmen", "kidnap")),
     ("war", ("내전", "전쟁", "교전", "무력 충돌", "무력충돌", "쿠데타", "공습", "반군", "civil war", "clashes", "coup", "airstrike", "rebels")),
     ("quake", ("지진", "earthquake")),
@@ -94,11 +95,13 @@ EVENT_WORDS = [
     ("flood", ("홍수", "침수", "폭우", "산사태", "flood", "landslide")),
     ("fire", ("산불", "wildfire")),
     ("unrest", ("시위", "폭동", "소요", "계엄", "protest", "riot", "martial law")),
+    ("crime", ("무장 괴한", "무장괴한", "무장 강도", "무장강도", "급습", "습격", "피습", "armed robbery")),  # 위의 종류에 안 맞는 무장 습격 (단속·비유는 AI 가 거름)
     ("politics", ("선거", "대선", "총선", "정권 교체", "정권교체", "탄핵", "대통령 사임", "총리 사임", "내각 총사퇴", "의회 해산", "정부 해산",
                   "election", "impeach", "resigns", "dissolve parliament")),  # 참고용 (등급에는 안 넣음)
     ("disease", ("콜레라", "에볼라", "엠폭스", "전염병", "감염병", "cholera", "ebola", "mpox", "outbreak")),
 ]
 NEWS_QUERY_WORDS = ["지진", "홍수", "태풍", "테러", "내전", "쿠데타", "폭동", "산불", "콜레라", "선거", "정권"]
+CRIME_QUERY_WORDS = ["총격", "갱단", "무장", "납치", "습격"]  # 치안 사건은 위 단어가 기사에 없어 따로 찾음 (예: '마약왕 구하려 병원 급습')
 KEEP_DAYS = 365  # 과거 이력(30일 이상)도 볼 수 있게 1년 보관
 NEW_DAYS = 14  # 뉴스 이벤트로 새로 넣는 기사의 기간 (오래된 기사가 다시 색인돼 최근 날짜로 들어오는 것을 줄임)
 DESC_LEN = 220  # AI 에 같이 주는 검색 결과 요약문 길이 (판정 뒤에는 지움)
@@ -186,6 +189,12 @@ def locate(code: str, title: str = "", place: str = "") -> tuple[float, float, s
                 if key and key in by:
                     r = by[key]
                     return (r[1], r[2], r[0])
+        # 줄여 적은 이름: 'Santa Cruz' ↔ 'Santa Cruz de la Sierra' (그 이름으로 시작하는 가장 큰 도시, 다섯 글자 이상만)
+        key = _norm_place(place)
+        if len(key) >= 5:
+            r = next((r for r in rows if _norm_place(r[0]).startswith(key)), None)
+            if r:
+                return (r[1], r[2], r[0])
     return None
 
 
@@ -458,12 +467,17 @@ def news_events(codes: list[str], gnews=news.google_news, naver=news.naver_news)
     def fetch(code):
         name, items, bad = COUNTRY[code][0], [], 0
         try:
-            items += gnews(f"{name} ({' OR '.join(NEWS_QUERY_WORDS)}) when:{NEW_DAYS}d", "ko", 20)  # 오래된 기사·칼럼이 섞이지 않게 최근 기간만
+            items += gnews(f"{name} ({' OR '.join(NEWS_QUERY_WORDS + CRIME_QUERY_WORDS)}) when:{NEW_DAYS}d", "ko", 30)  # 오래된 기사·칼럼이 섞이지 않게 최근 기간만
         except Exception:
             bad += 1
         try:
             if news.naver_enabled():
                 items += naver(" | ".join(f"{name} {w}" for w in NEWS_QUERY_WORDS[:6]), 20, "date")
+        except Exception:
+            bad += 1
+        try:
+            if news.naver_enabled():
+                items += naver(" | ".join(f"{name} {w}" for w in CRIME_QUERY_WORDS), 20, "date")
         except Exception:
             bad += 1
         return items, bad
