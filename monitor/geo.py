@@ -343,7 +343,15 @@ def _clean(t: str) -> str:
     return re.sub(r"\s+", " ", t.replace("\xa0", " ")).strip()
 
 
-HISTORY_V = 2  # 읽는 방식을 고치면 올림 → 그날 이미 받았어도 다시 받음
+def _around(text: str, name: str, size: int = 2500) -> str:
+    """긴 글(여러 나라를 한꺼번에 다룬 정기조정)은 앞부분 + 그 나라 이름 둘레만 AI 에 보냄"""
+    if len(text) <= size:
+        return text
+    i = text.find(name)
+    return text[:800] + (" … " + text[max(0, i - 600):i + 1100] if i >= 800 else text[800:size])
+
+
+HISTORY_V = 3  # 읽는 방식을 고치면 올림 → 그날 이미 받았어도 다시 받음
 
 
 def _history_row(row: dict) -> dict:
@@ -352,7 +360,7 @@ def _history_row(row: dict) -> dict:
     at = re.sub(r"[^0-9]", "", _pick(row, ("wrt_dt", "written_dt", "reg_dt"), r"dt$|date"))[:8]
     aid = next((m.group(0) for v in row.values() for m in [re.fullmatch(r"ATC\d{6,}", str(v or "").strip())] if m), "")  # 글 번호 칸만 (첨부 주소 속 번호는 다른 글일 수 있음)
     return {"title": _clean(_pick(row, ("title", "ttl", "sj"), r"title|subject"))[:120], "at": f"{at[:4]}-{at[4:6]}-{at[6:8]}" if len(at) == 8 else "",
-            "text": text[:400], "url": HISTORY_PAGE.format(aid) if aid else ""}
+            "text": text[:6000], "url": HISTORY_PAGE.format(aid) if aid else ""}
 
 
 def fetch_history(codes: list[str], get=httpx.get) -> tuple[dict, dict]:
@@ -638,6 +646,22 @@ def update(projects: list[dict] | None = None, get=httpx.get, gnews=news.google_
             notes, hkeys = f_hist.result()
             res["alert_notes"], res["alert_note_keys"] = len(notes), hkeys
             if notes or hkeys:
+                # 조정 사유 한 줄: 같은 글에서 이미 받은 것은 다시 묻지 않음 (글이 바뀐 나라만 AI 에)
+                old = prev.get("alert_notes") or {}
+                for c, n in notes.items():
+                    o = old.get(c) or {}
+                    if o.get("why") is not None and (o.get("title"), o.get("at")) == (n["title"], n["at"]):
+                        n["why"] = o["why"]
+                ask = [c for c, n in notes.items() if "why" not in n and n["text"]]
+                if ask:
+                    from . import analyzer as _aw
+                    got = _aw.alert_whys([{"country": COUNTRY[c][0], "title": notes[c]["title"], "text": _around(notes[c]["text"], COUNTRY[c][0])} for c in ask])
+                    for i, c in enumerate(ask):
+                        if got and i in got:
+                            notes[c]["why"] = got[i]
+                    res["alert_whys"] = sum(1 for c in ask if notes[c].get("why"))
+                for n in notes.values():
+                    n["text"] = n["text"][:400]
                 doc["alert_notes"], doc["alert_notes_at"], doc["alert_notes_v"] = notes, store.now_str(), HISTORY_V
         except Exception as e:
             res["alert_notes"] = f"오류 {type(e).__name__}"
