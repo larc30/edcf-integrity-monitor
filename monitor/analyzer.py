@@ -492,6 +492,45 @@ def ko_titles(titles: list[str]) -> dict[int, str] | None:
         return None
 
 
+ALERT_WHY_PROMPT = """외교부 '여행경보 조정' 공지에서, 지정한 나라의 여행경보·특별여행주의보가 왜 그렇게 조정(상향·하향·해제·연장·유지)됐는지를 한국어 한 줄로 적습니다.
+- 그 나라에 대한 내용만. 글에 적힌 사유만 쓰고 지어내지 않습니다.
+- '무엇 때문에 어떻게 됨' 꼴, 45자 안, 명사로 끝냄. 예: "대홍수 피해 우려가 줄어 특별여행주의보 해제", "시위·도로 봉쇄로 치안 악화, 라파스주 3단계 상향"
+- 그 나라의 사유가 글에 없으면(정기조정 목록에 이름만 있음 등) 조정 내용만 적고, 그것도 없으면 빈 글."""
+
+
+class AlertWhy(BaseModel):
+    idx: int
+    why: str
+
+
+class AlertWhyBatch(BaseModel):
+    results: list[AlertWhy]
+
+
+def alert_whys(items: list[dict]) -> dict[int, str] | None:
+    """[{country, title, text}] → {idx: 조정 사유 한 줄}. 키가 없거나 실패하면 None"""
+    if not items or not config.ANTHROPIC_API_KEY:
+        return None
+    import anthropic
+
+    try:
+        resp = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY).messages.parse(
+            model=config.CLAUDE_MODEL,
+            max_tokens=4000,
+            system=ALERT_WHY_PROMPT,
+            output_config={"effort": config.CLAUDE_EFFORT},
+            messages=[{"role": "user", "content": json.dumps([{"idx": i, **it} for i, it in enumerate(items)], ensure_ascii=False, indent=1) + "\n\n모든 항목(idx)에 답해 주세요."}],
+            output_format=AlertWhyBatch,
+        )
+        usage.track(resp, config.CLAUDE_MODEL)
+        if resp.stop_reason == "refusal" or resp.parsed_output is None:
+            return None
+        return {j.idx: " ".join(j.why.split())[:70] for j in resp.parsed_output.results if 0 <= j.idx < len(items)}
+    except Exception as e:
+        log.warning("여행경보 조정 사유 요약 실패: %s", type(e).__name__)
+        return None
+
+
 # 스캔 한 번 동안 모든 업체 판정에 함께 주는 것 (scanner.run_scan 이 채움)
 # guide: 팀 판정 지침(설정에서 쓴 것 + 담당자 판단을 AI가 요약한 것), dismissed/confirmed: 다른 업체에서 담당자가 누른 사례
 SHARED: dict = {}
