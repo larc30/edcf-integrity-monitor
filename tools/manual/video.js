@@ -10,8 +10,7 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
 async function hwpxScene(v) {
   const p = v.p;
   await v.cap('업체 상세의 [보고서]를 누르면\n그 업체의 리스크 보고서를 한글 파일로 내려받습니다.');
-  await v.click('#radarNames .rn-chip', { nth: 0, after: 1500 });
-  await v.move('#dHwpx'); await v.wait(700);
+  await v.wait(900); await v.move('#dHwpx'); await v.wait(600); // 업체 상세가 열려 있는 상태에서 시작(검색으로 연 창을 그대로 씀)
   await p.evaluate(() => { const f = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dlName = this.download; return f.call(this); }; }); // 파일 이름은 화면이 붙인 것을 읽음
   const dl = p.waitForEvent('download', { timeout: 8000 }).catch(() => null);
   await v.click('#dHwpx', { after: 400, keep: true });
@@ -120,7 +119,7 @@ if (require.main === module) (async () => {
   await step('검색', async () => {
     await v.cap('위쪽 검색창에서 업체명이나 사업자번호로 바로 찾을 수 있습니다.');
     await v.scrollTo(0, 700);
-    await v.click('#coFind', { after: 400 }); await v.type('도레'); await v.wait(800); await v.click('#coFindSug > button', { nth: 0, after: 1700 }); await closeDrawer();
+    await v.click('#coFind', { after: 400 }); await v.type('도레'); await v.wait(800); await v.click('#coFindSug > button', { nth: 0, after: 1700 }); // 창은 다음 장면(업체 보고서)이 닫음
   });
   await step('업체 보고서', () => hwpxScene(v));
   await step('스캔', async () => {

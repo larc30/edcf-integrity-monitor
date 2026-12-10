@@ -13,8 +13,7 @@ const voice = { ...all, caps: all.caps.filter((x) => x.text.startsWith('업체 �
   await tap('#feed .item [data-act="dismissed"]', 3, 700); await tap('#drForm input[value="mention"]'); await tap('#modal .btn.primary', 0, 900);
   await tap('#doneWrap summary'); await tap('#doneWrap [data-act="new"]', 0, 900);
   await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(400);
-  await v.click('#coFind', { after: 300 }); await v.type('도레', 60); await p.waitForTimeout(700); await v.click('#coFindSug > button', { nth: 0, after: 1200 });
-  await v.click('#drawerClose', { after: 1500 });
+  await v.click('#coFind', { after: 300 }); await v.type('도레', 60); await p.waitForTimeout(700); await v.click('#coFindSug > button', { nth: 0, after: 1700 }); // 업체 상세가 열린 채로(완성본의 검색 장면 끝과 같은 상태)
   v.setChapter('1  업체 리스크');
   const t1 = v.now();
   await hwpxScene(v);

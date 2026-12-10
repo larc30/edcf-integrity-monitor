@@ -24,9 +24,9 @@ PDF 매뉴얼
 4. burn.sh 뒤에 `python3 tools/manual/voice.py mix` → `vid/out_voice.mp4` (자막 시각에 맞춰 음성을 얹음 · 크기는 전체에 같은 배율 하나만, 누르기나 자동 크기 맞춤은 목소리가 깨져 들려서 안 씀)
 
 장면 끼우기(완성본을 다시 찍지 않고 한 장면만 더할 때 · 2026-12-09 업체 보고서 내려받기)
-1. 장면은 video.js 에 함수로 두고(`hwpxScene`: 대시보드 맨 위 · 창이 닫힌 상태에서 시작해 같은 상태로 끝남) 전체 녹화 순서에도 넣음
+1. 장면은 video.js 에 함수로 두고(`hwpxScene`: 검색으로 연 업체 상세가 열려 있는 상태에서 시작해 창을 닫고 끝남) 전체 녹화 순서에도 넣음
 2. `python3 voice.py make` → `DEMO_NOW=<완성본을 찍은 시각> PACE=calib node seg_hwpx.js` → 같은 명령을 `PACE` 없이 한 번 더 → `./burn.sh vid/seg_raw.mp4 vid/seg.ass vid/seg_out.mp4` (모두 tools/manual 에서)
-3. `python3 splice.py ../../manual/edcf-radar-video.mp4 <끼울 프레임 번호> vid/new.mp4 <목소리 배율>`: 끼울 자리는 자막이 바뀌는 프레임(말이 없는 곳), 배율은 완성본에 있는 문장을 다시 만들어 크기 비율을 잰 값
+3. `python3 splice.py ../../manual/edcf-radar-video.mp4 <끼울 프레임 번호> vid/new.mp4 <목소리 배율> [다시 잇는 프레임 번호]`: 끼울 자리는 말이 없고 화면·커서가 멈춰 있는 프레임, 배율은 완성본에 있는 문장을 다시 만들어 크기 비율을 잰 값. 다시 잇는 번호를 주면 그 사이의 완성본은 빠짐(2026-12-10: 3420 ~ 3475 = 검색 장면의 창 닫기를 빼고 새 장면이 닫음, 배율 1.35)
 - `DEMO_NOW` 는 완성본 화면의 '마지막 스캔' 시각 + 2시간(예: 2026-12-08T16:28:30+09:00). 날짜 표시가 같아야 이음매가 안 보임
 - 한글에서 연 문서 화면은 `tools/manual/hwpx-doc-1.png`, `-2.png` 가 있을 때만 들어감: 데모에서 내려받은 파일을 한글에서 열어 PDF 나 그림으로 저장한 것(이 작업 환경에는 한글 글꼴이 없어 직접 못 그림)
 
