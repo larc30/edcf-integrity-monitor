@@ -1,11 +1,55 @@
 // EDCF RADAR 시연 동영상 시나리오. node video.js → vid/raw.mp4 + vid/cap.ass
 const { start, writeAss } = require('./rec');
-const fs = require('fs');
+const fs = require('fs'); const path = require('path');
 // 음성: python3 voice.py make 로 만든 vid/voice.json 이 있으면 문장 길이에 맞춰 장면을 기다림 (VOICE=0 이면 끔)
 // 음성판 순서: voice.py make → PACE=calib node video.js(속도 재기) → node video.js → burn.sh → voice.py mix
 const voice = process.env.VOICE !== '0' && fs.existsSync('vid/voice.json') ? JSON.parse(fs.readFileSync('vid/voice.json', 'utf8')) : null;
 const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur * 1000) + 900) : min);
-(async () => {
+// 업체별 보고서(한글 파일) 내려받기. 대시보드 맨 위 · 창이 닫힌 상태에서 시작해 같은 상태로 끝남 (seg_hwpx.js 가 이 장면만 따로 찍어 예전 녹화본에 끼움)
+// 한글에서 연 모습은 tools/manual/hwpx-doc-1.png, -2.png … 가 있을 때만 보여 줌 (한글에서 PDF·그림으로 저장한 것. 이 작업 환경에는 한글 글꼴이 없어 직접 못 그림)
+async function hwpxScene(v) {
+  const p = v.p;
+  await v.cap('업체 상세의 [보고서]를 누르면\n그 업체의 리스크 보고서를 한글 파일로 내려받습니다.');
+  await v.wait(900); await v.move('#dHwpx'); await v.wait(600); // 업체 상세가 열려 있는 상태에서 시작(검색으로 연 창을 그대로 씀)
+  await p.evaluate(() => { const f = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dlName = this.download; return f.call(this); }; }); // 파일 이름은 화면이 붙인 것을 읽음
+  const dl = p.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+  await v.click('#dHwpx', { after: 400, keep: true });
+  const d = await dl; const file = (await p.evaluate(() => window.__dlName)) || '리스크 모니터링 보고서.hwpx';
+  if (d) await d.saveAs(path.join('vid', file)).catch(() => {});
+  // 내려받은 파일 표시(브라우저의 다운로드 알림 자리: 화면만 찍으면 안 보여서 녹화에서만 그려 줌)
+  await p.evaluate((file) => {
+    const st = document.createElement('style'); st.id = 'mkDlCss';
+    st.textContent = `#mkDl{position:fixed;left:26px;bottom:26px;z-index:2147483400;display:flex;align-items:center;gap:14px;padding:14px 20px 14px 16px;border-radius:14px;background:#fff;color:#1B2333;box-shadow:0 14px 40px rgba(0,0,0,.5);font-family:"Pretendard Variable",sans-serif;opacity:0;transform:translateY(14px);transition:opacity .3s,transform .3s}
+      #mkDl.on{opacity:1;transform:none} #mkDl .ic{width:46px;height:52px;border-radius:7px;background:#2F6FED;color:#fff;display:grid;place-items:center;font-size:11.5px;font-weight:800;letter-spacing:.01em} #mkDl b{display:block;font-size:17px;font-weight:700} #mkDl span{font-size:14px;color:#5B6577}
+      #mkDoc{position:fixed;inset:0;z-index:2147483450;background:rgba(6,10,20,.84);display:grid;place-items:center;opacity:0;transition:opacity .35s;pointer-events:none} #mkDoc.on{opacity:1}
+      #mkDoc .pg{width:880px;height:770px;overflow:hidden;border-radius:6px;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.6)} #mkDoc img{display:block;width:100%;will-change:transform}`;
+    document.head.appendChild(st);
+    const c = document.createElement('div'); c.id = 'mkDl'; c.innerHTML = `<div class="ic">HWPX</div><div><b></b><span>다운로드 완료</span></div>`; c.querySelector('b').textContent = file;
+    document.body.appendChild(c); requestAnimationFrame(() => c.classList.add('on'));
+  }, file);
+  await v.wait(1500);
+  await v.cap('내려받은 파일을 한글에서 열면\n기업 개요와 참여 사업, 리스크 세부사항이 양식에 채워져 있습니다.');
+  const docs = [1, 2, 3].map((i) => path.join(__dirname, `hwpx-doc-${i}.png`)).filter((f) => fs.existsSync(f));
+  if (docs.length) {
+    await v.moveXY(1500, 700, 500);
+    await p.evaluate((src) => { const d = document.createElement('div'); d.id = 'mkDoc'; d.innerHTML = `<div class="pg"><img src="${src}"></div>`; document.body.appendChild(d); requestAnimationFrame(() => d.classList.add('on')); }, 'data:image/png;base64,' + fs.readFileSync(docs[0]).toString('base64'));
+    const each = Math.max(2600, (v.voice ? v.voice.caps.find((x) => x.text.startsWith('내려받은 파일을'))?.dur * 1000 + 600 : 6000) / docs.length);
+    for (let i = 0; i < docs.length; i++) {
+      if (i) await p.evaluate((src) => { const im = document.querySelector('#mkDoc img'); im.style.transition = 'none'; im.style.transform = 'none'; im.src = src; }, 'data:image/png;base64,' + fs.readFileSync(docs[i]).toString('base64'));
+      await v.pause(700);
+      await p.evaluate((ms) => { const im = document.querySelector('#mkDoc img'), d = Math.max(0, im.getBoundingClientRect().height - 770); im.style.transition = `transform ${ms}ms ease-in-out`; im.style.transform = `translateY(${-d}px)`; }, each - 1300);
+      await v.pause(each - 700);
+    }
+    await v.hold(0.2);
+    await p.evaluate(() => document.querySelector('#mkDoc').classList.remove('on')); await v.pause(400);
+  } else { await v.move('#mkDl', { fx: .93, fy: .8 }); await v.wait(2600); }
+  await v.hold(0.3);
+  await p.evaluate(() => document.querySelector('#mkDl').classList.remove('on'));
+  await v.click('#drawerClose', { after: 500 });
+  await p.evaluate(() => { document.querySelector('#mkDl')?.remove(); document.querySelector('#mkDoc')?.remove(); document.querySelector('#mkDlCss')?.remove(); });
+}
+module.exports = { hwpxScene };
+if (require.main === module) (async () => {
   const v = await start('vid/raw.mp4', ['EDCF RADAR', '사용 안내', '업체 · 수원국 리스크 모니터링  |  화면 예시는 가상 데이터입니다'], voice); const p = v.p; const fails = [];
   const step = async (name, fn) => { try { await fn(); } catch (e) { fails.push(name + ': ' + String(e.message).split('\n')[0]); } };
   const closeDrawer = async () => { await v.hold(0.3); await v.click('#drawerClose', { after: 500 }); }; // 말이 끝나면 바로 닫음(닫는 동작이 문장 사이 쉼이 됨)
@@ -75,8 +119,9 @@ const vms = (key, min) => (voice ? Math.max(min, Math.round(voice.marks[key].dur
   await step('검색', async () => {
     await v.cap('위쪽 검색창에서 업체명이나 사업자번호로 바로 찾을 수 있습니다.');
     await v.scrollTo(0, 700);
-    await v.click('#coFind', { after: 400 }); await v.type('도레'); await v.wait(800); await v.click('#coFindSug > button', { nth: 0, after: 1700 }); await closeDrawer();
+    await v.click('#coFind', { after: 400 }); await v.type('도레'); await v.wait(800); await v.click('#coFindSug > button', { nth: 0, after: 1700 }); // 창은 다음 장면(업체 보고서)이 닫음
   });
+  await step('업체 보고서', () => hwpxScene(v));
   await step('스캔', async () => {
     await v.cap('[지금 스캔]을 누르면 업체를 바로 다시 검사합니다 (관리자).\n끝나면 화면이 자동으로 바뀝니다.');
     await v.click('#btnScan', { after: 1200 }); await v.move('#jobState'); await v.pause(5200);
