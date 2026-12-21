@@ -62,7 +62,9 @@ def _official(f: dict) -> bool:
 
 def same_company_issue(a: dict, b: dict) -> bool:
     if _official(a) or _official(b):
-        return _official(a) and _official(b) and a.get("source_name") == b.get("source_name")
+        # 같은 출처 · 같은 시작일만 한 건 (조달청에 기관이 다른 제재가 두 건이면 따로 · app.js sameCompanyIssue 와 같게)
+        return (_official(a) and _official(b) and a.get("source_name") == b.get("source_name")
+                and str(a.get("published_at") or "")[:10] == str(b.get("published_at") or "")[:10])
     da, db_ = _day(a), _day(b)
     cat = a.get("category")
     near = da is not None and db_ is not None and abs(da - db_) <= NEAR_DAYS

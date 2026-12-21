@@ -369,7 +369,8 @@ function titleSim(a, b, name) {
 const urlKey = (u) => { try { const x = new URL(u); return x.pathname.replace(/\//g, "") ? u : null; } catch { return null; } };
 const isOfficial = (f) => (f.source_type || "news") !== "news";
 function sameCompanyIssue(a, b) {
-  if (isOfficial(a) || isOfficial(b)) return isOfficial(a) && isOfficial(b) && a.source_name === b.source_name;
+  // 공식 기록은 같은 출처 · 같은 시작일만 한 건 (2026-12-21: 조달청에 기관이 다른 제재 두 건이 한 카드로 묶여 하나가 '같은 내용'에 숨었음 · grouping.py 와 같게)
+  if (isOfficial(a) || isOfficial(b)) return isOfficial(a) && isOfficial(b) && a.source_name === b.source_name && String(a.published_at || "").slice(0, 10) === String(b.published_at || "").slice(0, 10);
   const near = Math.abs(pubMs(a) - pubMs(b)) <= 3 * DAY + 3600e3;
   if (a.category && a.category !== "기타" && a.category === b.category && near) return true;
   // 한쪽이라도 분류가 비었으면 요약 글이 비슷할 때 같은 사건 (2026-12-02: 분류 없는 같은 사건 기사가 따로 세어졌음 · grouping.py 와 같게)
