@@ -12,6 +12,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta
 
+import httpx
+
 from . import analyzer, category, config, store
 from .sources import dart, news, pps, sanctions
 from .textutil import _flat, context_words, dedup_key, err_text, mentions, needles, search_names
@@ -281,6 +283,74 @@ def _identify(company: dict, errors: list) -> dict:
     return info
 
 
+def _pps_sync(existing: list[dict], official: list[dict]) -> None:
+    """조달청 제재는 상태가 바뀔 수 있음 (집행정지·해제·기간 만료) → 이미 저장된 기록도 오늘 조회 결과에 맞춰 고침"""
+    now_pps = {f["dedup_key"]: f for f in official if str(f.get("dedup_key", "")).startswith("pps-")}
+    fix = {}
+    for e in existing:
+        k = str(e.get("dedup_key") or "")
+        if not k.startswith("pps-"):
+            continue
+        n = now_pps.get(k)
+        if n and (n["level"] != e.get("level") or n["summary"] != e.get("summary") or e.get("pps_state")):
+            fix[e["id"]] = {"level": n["level"], "summary": n["summary"], "snippet": n["snippet"], "rstt_end": n.get("rstt_end"), "pps_state": None, "pps_updated_at": store.now_str()}
+        elif not n and e.get("pps_state") not in ("missing_active", "expired"):  # 오늘은 '현재 유효 제재'로 조회되지 않음
+            end = re.sub(r"\D", "", str(e.get("rstt_end") or (re.search(r"제재기간 \S* ~ (\S+)", e.get("snippet") or "") or [None, ""])[1]))[:8]
+            if len(end) == 8 and end >= store.now_kst().strftime("%Y%m%d"):  # 기간이 남았는데 사라짐 → 법원 집행정지·해제 가능성
+                fix[e["id"]] = {"level": "orange", "pps_state": "missing_active", "pps_updated_at": store.now_str(),
+                                "summary": "제재 기간이 남았는데 나라장터에서 '현재 유효 제재'로 조회되지 않습니다 · 법원 집행정지·해제 가능성. 나라장터 '부정당제재 이력'에서 확인하세요. (처음 조회: " + (e.get("summary") or "")[:80] + ")"}
+            else:  # 기간이 끝나서 사라짐 → 지난 이력
+                fix[e["id"]] = {"level": "yellow", "pps_state": "expired", "pps_updated_at": store.now_str(),
+                                "summary": (e.get("summary") or "") + " (제재 기간이 끝나 지금은 조회되지 않음 · 지난 이력)"}
+    if fix:
+        store.update_many("findings", fix)
+
+
+PPS_RETRY_SECONDS = 180  # 다시 조회에 쓰는 시간 한도 (조달청이 아예 멈춘 날 메일이 늦어지지 않게)
+
+
+def _pps_retry(todo: list[dict], totals: dict, errors: list[str], should_stop=None) -> None:
+    """조달청이 연결을 끊어 못 본 업체를 스캔이 끝난 뒤 한 곳씩 다시 조회 (2026-12-24: 매일 3~7곳이 세 번 모두 끊겼음).
+    todo = scan_company 가 돌려준 {company, existing, known, last_check, error}. 끝내 안 되면 오류 기록을 그대로 둠"""
+    t0, first = time.time(), len(todo)
+    for wait in (0, 20, 40):
+        if not todo or time.time() - t0 + wait > PPS_RETRY_SECONDS or (should_stop and should_stop()):
+            break
+        time.sleep(wait)
+        left = []
+        for n, t in enumerate(todo):
+            if time.time() - t0 > PPS_RETRY_SECONDS:
+                left += todo[n:]
+                break
+            c = t["company"]
+            try:
+                hits = pps.sanctions(c)
+            except Exception:
+                left.append(t)
+                continue
+            try:
+                _pps_sync(t["existing"], hits)
+                new = [{**f, "relevant": 1} for f in hits if f["dedup_key"] not in t["known"]]
+                if new:
+                    store.add_findings(c, new)
+                    store.update("seen", c["id"], {"keys": sorted((t["known"] | {f["dedup_key"] for f in new}) - {None}), "updated_at": store.now_str()})
+                    totals["new_findings"] += len(new)
+                    totals["official"] += len(new)
+                    for f in new:
+                        lvs = totals.setdefault("levels", {})
+                        lvs[f["level"]] = lvs.get(f["level"], 0) + 1
+                lc = t["last_check"]
+                store.update("companies", c["id"], {"last_check": {
+                    **lc, "errors": [e for e in lc["errors"] if e != t["error"]],
+                    "pps": {"status": "ok", "bizno": lc["pps"]["bizno"], "hits": len(hits), "checked_at": store.now_str()}}})
+                errors.remove(t["error"])
+            except Exception as e:  # 조회는 됐는데 저장이 안 된 것: 다시 부르지 않고 오류로 남김
+                errors.append(f"{c['name']} / 조달청 결과 저장: {err_text(e)}")
+        todo = left
+    totals["pps_retry"] = {"failed": first, "recovered": first - len(todo)}
+    log.info("조달청 다시 조회: %d곳 중 %d곳 성공", first, first - len(todo))
+
+
 def scan_company(company: dict, projects: dict, keywords: list[dict], entries: list[dict], lists_ok: int,
                  sweep_hits: list[dict] | None = None, sweep_engines: list[str] | None = None, sweep_total: int = 0,
                  edcf: list[dict] | None = None, existing: list[dict] | None = None, seen_doc: dict | None = None,
@@ -443,6 +513,7 @@ def scan_company(company: dict, projects: dict, keywords: list[dict], entries: l
     mdb = {"lists": lists_ok, "names": mdb_names[:3], "status": "ok" if (lists_ok and mdb_names) else ("no_lists" if not lists_ok else "no_en")}
 
     # 5) 조달청 부정당제재 (사업자번호 필요, 조회 시점 유효 제재만)
+    pps_err = None
     bizno = pps.biz_digits(company.get("biz_no"))
     if company.get("country") not in (None, "", "KR") and len(bizno) != 10:
         pps_st = {"status": "foreign"}
@@ -460,6 +531,7 @@ def scan_company(company: dict, projects: dict, keywords: list[dict], entries: l
             pps_st = {"status": "ok", "bizno": bizno, "hits": len(hits), "checked_at": store.now_str()}
         except Exception as e:
             errors.append(f"{company['name']} / 조달청 부정당제재: {err_text(e)}")
+            pps_err = errors[-1] if isinstance(e, (httpx.TransportError, httpx.HTTPStatusError)) else None  # 연결 끊김·일시 오류만 나중에 다시
             pps_st = {"status": "error", "bizno": bizno, "error": err_text(e, 200)}
 
     for f in official:
@@ -479,27 +551,8 @@ def scan_company(company: dict, projects: dict, keywords: list[dict], entries: l
         store.delete_many("findings", gone)
         existing = [f for f in existing if f["id"] not in set(gone)]
         stats["cleaned"] += len(gone)
-    # 조달청 제재는 상태가 바뀔 수 있음 (집행정지·해제·기간 만료) → 이미 저장된 기록도 오늘 조회 결과에 맞춰 고침
     if pps_st.get("status") == "ok" and not pps_st.get("reused"):
-        now_pps = {f["dedup_key"]: f for f in official if str(f.get("dedup_key", "")).startswith("pps-")}
-        fix = {}
-        for e in existing:
-            k = str(e.get("dedup_key") or "")
-            if not k.startswith("pps-"):
-                continue
-            n = now_pps.get(k)
-            if n and (n["level"] != e.get("level") or n["summary"] != e.get("summary") or e.get("pps_state")):
-                fix[e["id"]] = {"level": n["level"], "summary": n["summary"], "snippet": n["snippet"], "rstt_end": n.get("rstt_end"), "pps_state": None, "pps_updated_at": store.now_str()}
-            elif not n and e.get("pps_state") not in ("missing_active", "expired"):  # 오늘은 '현재 유효 제재'로 조회되지 않음
-                end = re.sub(r"\D", "", str(e.get("rstt_end") or (re.search(r"제재기간 \S* ~ (\S+)", e.get("snippet") or "") or [None, ""])[1]))[:8]
-                if len(end) == 8 and end >= store.now_kst().strftime("%Y%m%d"):  # 기간이 남았는데 사라짐 → 법원 집행정지·해제 가능성
-                    fix[e["id"]] = {"level": "orange", "pps_state": "missing_active", "pps_updated_at": store.now_str(),
-                                    "summary": "제재 기간이 남았는데 나라장터에서 '현재 유효 제재'로 조회되지 않습니다 · 법원 집행정지·해제 가능성. 나라장터 '부정당제재 이력'에서 확인하세요. (처음 조회: " + (e.get("summary") or "")[:80] + ")"}
-                else:  # 기간이 끝나서 사라짐 → 지난 이력
-                    fix[e["id"]] = {"level": "yellow", "pps_state": "expired", "pps_updated_at": store.now_str(),
-                                    "summary": (e.get("summary") or "") + " (제재 기간이 끝나 지금은 조회되지 않음 · 지난 이력)"}
-        if fix:
-            store.update_many("findings", fix)
+        _pps_sync(existing, official)
     for f in official:
         if f["dedup_key"] in known:
             continue
@@ -541,6 +594,9 @@ def scan_company(company: dict, projects: dict, keywords: list[dict], entries: l
                                              "updated_at": store.now_str()})
     store.update("companies", company["id"], patch)
     stats["errors"] = errors
+    if pps_err:  # 스캔이 끝난 뒤 다시 조회 (_pps_retry)
+        stats["pps_retry"] = {"company": company, "existing": existing, "last_check": patch["last_check"], "error": pps_err,
+                              "known": known | new_keys}
     stats["google_skipped"] = g_skip
     return stats
 
@@ -655,6 +711,7 @@ def run_scan(only_names: list[str] | None = None, progress=None, should_stop=Non
     totals = {"companies": total, "fetched": 0, "candidates": 0, "new_findings": 0, "official": 0, "cleaned": 0, "auto_same": 0,
               "sweep_articles": len(sweep_articles), "sweep_matched_companies": len(hits)}
     lock, done = threading.Lock(), 0
+    pps_todo: list[dict] = []
     with ThreadPoolExecutor(max_workers=config.SCAN_WORKERS) as ex:
         futs = {ex.submit(scan_company, c, projects, keywords, entries, lists_ok,
                           hits.get(c["id"], []), sweep_engines, len(sweep_articles), edcf,
@@ -672,6 +729,8 @@ def run_scan(only_names: list[str] | None = None, progress=None, should_stop=Non
                         lvs = totals.setdefault("levels", {})  # 먼저 칸을 만들고 더함 (한 줄로 쓰면 오른쪽이 먼저 계산돼 KeyError: 새 이슈가 있는 업체가 모두 '실패'로 찍혔음)
                         lvs[lv] = lvs.get(lv, 0) + n
                     errors += s["errors"]
+                    if s.get("pps_retry"):
+                        pps_todo.append(s["pps_retry"])
             except Exception as e:
                 log.warning("업체 스캔 실패 (%d번째): %s", done + 1, type(e).__name__)  # 이름·내용은 실행 기록에만
                 errors.append(f"{c['name']}: {err_text(e)}")
@@ -689,6 +748,9 @@ def run_scan(only_names: list[str] | None = None, progress=None, should_stop=Non
                     progress(done, total, c["name"])
                 except Exception as e:
                     log.warning("진행 상황 기록 실패: %s", type(e).__name__)
+
+    if pps_todo and not totals.get("stopped"):
+        _pps_retry(pps_todo, totals, errors, should_stop)
 
     totals["seconds"] = round(time.time() - t_start, 1)
     totals["lists_seconds"] = lists_sec
