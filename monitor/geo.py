@@ -363,30 +363,53 @@ def _history_row(row: dict) -> dict:
             "text": text[:6000], "url": HISTORY_PAGE.format(aid) if aid else ""}
 
 
-def fetch_history(codes: list[str], get=httpx.get) -> tuple[dict, dict]:
-    """나라마다 가장 최근 '여행경보 조정' 글(외교부 해외안전여행 공지: 조정 사유가 적힘). 반환: ({나라 코드: 글}, 칸 이름별 값 있는 줄 수)"""
+def _get_retry(get, url: str, params: dict, until: float, waits=(2, 5, 10, 20)):
+    """공공데이터포털은 연결을 자주 끊음(2026-12-24) → 연결 끊김·지연·429·5xx 는 간격을 늘려 다시 (until 시각까지만)"""
+    for w in (*waits, None):
+        try:
+            r = get(url, params=params, timeout=30)
+            r.raise_for_status()
+            return r
+        except (httpx.TransportError, httpx.HTTPStatusError) as e:
+            code = e.response.status_code if isinstance(e, httpx.HTTPStatusError) else 0
+            if w is None or time.time() + w > until or (code and code != 429 and code < 500):
+                raise
+            time.sleep(w)
+
+
+def fetch_history(codes: list[str], get=httpx.get) -> tuple[dict, dict, list]:
+    """나라마다 가장 최근 '여행경보 조정' 글(외교부 해외안전여행 공지: 조정 사유가 적힘). 반환: ({나라 코드: 글}, 칸 이름별 값 있는 줄 수, 못 받은 나라)"""
     key = config.MOFA_TRAVEL_KEY
     if not key:
-        return {}, {}
+        return {}, {}, []
     keys: dict[str, int] = {}
+    until = time.time() + 150  # 포털이 아예 멈춘 날 아침 메일이 늦어지지 않게
 
     def one(code: str):
+        if time.time() > until:
+            raise TimeoutError
         q = {"serviceKey": key, "returnType": "JSON", "numOfRows": 100, "pageNo": 1, "cond[country_iso_alp2::EQ]": code}
-        r = get(HISTORY_URL, params=q, timeout=30)
-        r.raise_for_status()
-        j = r.json()
+        j = _get_retry(get, HISTORY_URL, q, until).json()
         rows = _rows(j)
         total = next((int(v) for v in _find(j, "totalCount") if str(v).isdigit()), 0)
         if total > 100:  # 순서를 모르므로 마지막 쪽도 봄
-            r = get(HISTORY_URL, params={**q, "pageNo": (total + 99) // 100}, timeout=30)
-            r.raise_for_status()
-            rows += _rows(r.json())
+            rows += _rows(_get_retry(get, HISTORY_URL, {**q, "pageNo": (total + 99) // 100}, until).json())
         rows = [x for x in rows if (x.get("country_iso_alp2") or "").upper() == code]
         return code, rows
 
+    def safe(code: str):  # 한 나라가 안 되어도 나머지는 받음
+        try:
+            return one(code)
+        except Exception as e:
+            return code, e
+
     out: dict[str, dict] = {}
-    with ThreadPoolExecutor(max_workers=3) as ex:
-        for code, rows in ex.map(one, codes):
+    failed: list = []
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        for code, rows in ex.map(safe, codes):
+            if isinstance(rows, Exception):
+                failed.append((code, type(rows).__name__))
+                continue
             for row in rows:
                 for k, v in row.items():
                     if str(v or "").strip():
@@ -394,7 +417,7 @@ def fetch_history(codes: list[str], get=httpx.get) -> tuple[dict, dict]:
             best = max((_history_row(x) for x in rows), key=lambda h: h["at"], default=None)
             if best and best["title"] and best["at"]:
                 out[code] = best
-    return out, keys
+    return out, keys, failed
 
 
 def _find(j, name: str) -> list:
@@ -643,8 +666,10 @@ def update(projects: list[dict] | None = None, get=httpx.get, gnews=news.google_
     ex.shutdown(wait=False)
     if f_hist:
         try:
-            notes, hkeys = f_hist.result()
+            notes, hkeys, hfail = f_hist.result()
             res["alert_notes"], res["alert_note_keys"] = len(notes), hkeys
+            if hfail:
+                res["alert_notes_failed"] = {"n": len(hfail), "types": sorted({t for _, t in hfail})}
             if notes or hkeys:
                 # 조정 사유 한 줄: 같은 글에서 이미 받은 것은 다시 묻지 않음 (글이 바뀐 나라만 AI 에)
                 old = prev.get("alert_notes") or {}
@@ -662,7 +687,10 @@ def update(projects: list[dict] | None = None, get=httpx.get, gnews=news.google_
                     res["alert_whys"] = sum(1 for c in ask if notes[c].get("why"))
                 for n in notes.values():
                     n["text"] = n["text"][:400]
-                doc["alert_notes"], doc["alert_notes_at"], doc["alert_notes_v"] = notes, store.now_str(), HISTORY_V
+                notes = {**{c: old[c] for c, _ in hfail if c in old}, **notes}  # 못 받은 나라는 저장본 그대로
+                doc["alert_notes"] = notes
+                if not hfail:  # 못 받은 나라가 있으면 다음 실행에서 다시
+                    doc["alert_notes_at"], doc["alert_notes_v"] = store.now_str(), HISTORY_V
         except Exception as e:
             res["alert_notes"] = f"오류 {type(e).__name__}"
     try:

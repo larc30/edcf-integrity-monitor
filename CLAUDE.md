@@ -75,7 +75,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 - 제재 키워드 검색: TOPIC_QUERIES 31개 + 추가 키워드(12개까지)를 Google·네이버로 → 명단 전체와 대조(match_sweep, 이름 글자가 없는 기사는 먼저 거름).
 - 업체명 검색(_queries): 업체명 / 업체명 + 제재 단어(KO_RISK_QUERY) / 업체명 + 추가 키워드. 네이버(최신순 100건)를 먼저 하고, Google 은 필요할 때만 = 첫 스캔 · 해외 업체 영문 검색 · 네이버가 못 덮음(100건이 모두 지난 검색일 이후 · 오류 · 키 없음) · 업체마다 주 1회 보완. 국내 업체 = 한국어 + 영어, 해외(country != "KR") = 영어.
 - Google 뉴스는 몰리면 429·503 으로 막음(news._google_get): 호출 간격 0.6초 · 막히면 모든 스레드가 같이 쉼(20 → 40 → 60 → 60초) + 간격 두 배 · 한 실행에서 다섯 번째 막히면 그 실행에서는 더 부르지 않음(GoogleOff: 오류로 안 셈). 로그·실행 기록의 google{calls, blocks, codes, off, skipped}.
-- 조달청(pps): 사업자번호로 '지금 유효한 제재'만 줌. 동시 2건 · 지연/5xx/429 는 두 번 더 · 오늘 이미 정상 조회했으면 다시 안 부름. 같은 제재 번호에 정지·해제 줄이 있거나 기간 중인데 사라지면 주의(집행정지 확인).
+- 조달청(pps): 사업자번호로 '지금 유효한 제재'만 줌. 동시 2건 · 연결 끊김/지연/5xx/429 는 두 번 더, 그래도 안 된 업체는 스캔이 끝난 뒤 한 곳씩 최대 세 바퀴 다시(_pps_retry · 3분 한도 · 결과의 pps_retry{failed, recovered}: 2026-12-24 매일 3~7곳이 끊겨서) · 오늘 이미 정상 조회했으면 다시 안 부름. 같은 제재 번호에 정지·해제 줄이 있거나 기간 중인데 사라지면 주의(집행정지 확인).
 - MDB: OpenSanctions 5종(비상업 라이선스) 이름 대조, 유사명은 국가가 같고 아주 비슷할 때만. EXIMIIS: 사업자번호 우선, '등록'이어도 기간이 끝났으면 참고(scanner._period_ended ↔ app.js edcfEnded).
 - 업체명 일치: textutil.name_matches(짧은 이름은 독립 단어·업종 문맥 필요).
 - 같은 사건 자동 처리(_inherit_review): AI 의 same_as 가 담당자가 처리한 기록을 가리키면 새 기사도 같은 상태(auto_same). 새 기사 등급이 더 높으면 새 이슈로 둠.
@@ -95,7 +95,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 ## 수원국 수집 (monitor/geo.py ↔ assets/geo.js)
 - meta/geo 문서 하나(대시보드 읽기 1회): alerts(여행경보) · alert_log(변경 기록 30일) · events(1년 보관, 최대 300건) · rejected.
 - 여행경보: 공공데이터포털 외교부 여행경보 + 특별여행주의보(DATA_GO_KR_KEY 같이 씀). 특별여행주의보는 발령 내용 칸(evacuate_rcmnd_remark 등)에 글이 있는 줄만 발령으로 봄.
-- 여행경보 조정 글(2026-12-09): 공공데이터포털 '여행경보 조정'(CountryHistoryService2, 같은 키)에서 사업이 있는 나라마다 가장 최근 글을 하루 한 번 받아 meta/geo.alert_notes{나라: title·at·text·url} + AI 가 그 나라의 조정 사유를 한 줄(why)로 줄임(analyzer.alert_whys · 글이 바뀐 나라만 다시 물음) → 나라를 펼치면 지역 줄 아래 '조정' 날짜 + 사유 한 줄(글 제목·본문 앞부분은 마우스를 올리면 · 원문 링크는 안 닮: 2026-12-09 사용자). 칸 이름은 넓게 읽고 실행 결과 alert_note_keys(칸 이름별 줄 수)로 확인.
+- 여행경보 조정 글(2026-12-09): 공공데이터포털 '여행경보 조정'(CountryHistoryService2, 같은 키)에서 사업이 있는 나라마다 가장 최근 글을 하루 한 번 받아 meta/geo.alert_notes{나라: title·at·text·url} + AI 가 그 나라의 조정 사유를 한 줄(why)로 줄임(analyzer.alert_whys · 글이 바뀐 나라만 다시 물음) → 나라를 펼치면 지역 줄 아래 '조정' 날짜 + 사유 한 줄(글 제목·본문 앞부분은 마우스를 올리면 · 원문 링크는 안 닮: 2026-12-09 사용자). 나라마다 끊기면 네 번 더(2분 30초 한도), 못 받은 나라는 저장본을 두고 다음 실행에서 다시(alert_notes_failed · 2026-12-24: 재시도가 없어 12-18부터 매일 통째로 실패했음). 칸 이름은 넓게 읽고 실행 결과 alert_note_keys(칸 이름별 줄 수)로 확인.
 - 지진: USGS 규모 5.5 이상(QUAKE_MIN), 화면에서도 실시간으로 한 번 더(못 받으면 저장본, 10분 뒤 재시도). GDACS: 태풍·홍수·화산·산불 주황·빨강. WHO Disease Outbreak News(제목은 AI 로 한국어 한 줄).
 - 뉴스: 사업이 있는 나라마다 Google·네이버 '나라 이름 + 사건 단어'(NEWS_QUERY_WORDS + 치안용 CRIME_QUERY_WORDS: 네이버는 따로 한 번 더), 최근 14일, 제목에 나라 이름이 있는 것만(더 긴 나라 이름의 일부로만 나오면 뺌: 인도 ↔ 인도네시아) → AI 가 사업에 영향 줄 사건만 남기고 종류(지금 벌어지는 일 기준)·요약·지명(place)·같은 사건(same)을 줌 → 2차 판정. 칼럼·해설·전망은 제외.
 - 치안(crime, 2026-12-09 사용자 결정): 갱단·마약 조직·무장 괴한의 총격·습격·납치. 테러와 따로 두고 시위·감염병과 같은 기준(50km 안 7일 주의), 이벤트 요약에서는 '분쟁·테러·치안' 묶음. 경찰 단속·개인 범죄는 AI 가 거름.
