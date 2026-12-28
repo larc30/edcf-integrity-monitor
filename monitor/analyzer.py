@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from . import config, usage
+from . import config, reviewtest, usage
 
 log = logging.getLogger(__name__)
 
@@ -214,7 +214,7 @@ def _claude(company: dict, engagements: list[dict], articles: list[dict], keywor
     if resp.stop_reason == "refusal" or resp.parsed_output is None:
         raise RuntimeError(f"Claude 응답 없음 (stop_reason={resp.stop_reason})")
     results = {j.idx: j for j in resp.parsed_output.results}
-    reviewed = _review(client, user_head, payload, results)
+    reviewed = _review(client, user_head, payload, results, company["name"])
     out = []
     for j in (reviewed.get(i, x) for i, x in results.items()):
         if not (0 <= j.idx < len(articles)):
@@ -254,7 +254,23 @@ REVIEW_NOTE = """
 - same_event_as 는 [이미 수집된 이 업체 이슈]의 E번호만 쓰세요 (이번 목록 번호는 쓰지 마세요)."""
 
 
-def _review(client, user_head: str, payload: list[dict], first: dict) -> dict:
+def _review_call(client, model: str, user_head: str, pick: list[dict]) -> dict:
+    """2차 판정 한 번 → {idx: 판정}. 응답이 없으면 {}"""
+    resp = client.messages.parse(
+        model=model,
+        max_tokens=8000,
+        system=SYSTEM_PROMPT + REVIEW_NOTE,
+        messages=[{"role": "user", "content": user_head + f"[기사 목록]\n{json.dumps(pick, ensure_ascii=False, indent=1)}\n\n모든 기사(idx)에 대해 판정 결과를 반환하세요."}],
+        output_format=BatchJudgement,
+    )
+    usage.track(resp, model)
+    if resp.stop_reason == "refusal" or resp.parsed_output is None:
+        return {}
+    want = {p["idx"] for p in pick}
+    return {j.idx: j for j in resp.parsed_output.results if j.idx in want}
+
+
+def _review(client, user_head: str, payload: list[dict], first: dict, who: str = "") -> dict:
     """1차에서 경고·주의(red·orange, 이 업체 관련)로 본 기사만 REVIEW_MODEL 로 다시 판정 → {idx: 판정}. 실패하면 {} (1차 결과 유지)"""
     model = config.REVIEW_MODEL
     if not model or model == config.CLAUDE_MODEL:
@@ -263,27 +279,18 @@ def _review(client, user_head: str, payload: list[dict], first: dict) -> dict:
     if not pick:
         return {}
     try:
-        resp = client.messages.parse(
-            model=model,
-            max_tokens=8000,
-            system=SYSTEM_PROMPT + REVIEW_NOTE,
-            messages=[{"role": "user", "content": user_head + f"[기사 목록]\n{json.dumps(pick, ensure_ascii=False, indent=1)}\n\n모든 기사(idx)에 대해 판정 결과를 반환하세요."}],
-            output_format=BatchJudgement,
-        )
-        usage.track(resp, model)
-        if resp.stop_reason == "refusal" or resp.parsed_output is None:
-            return {}
-        want = {p["idx"] for p in pick}
-        out = {}
-        for j in resp.parsed_output.results:
-            if j.idx in want:
-                if not (j.same_event_as or "").strip().upper().startswith("E"):  # 같은 목록 안 번호는 1차 결과 유지
-                    j.same_event_as = first[j.idx].same_event_as
-                out[j.idx] = j
-        return out
+        out = _review_call(client, model, user_head, pick)
+        for j in out.values():
+            if not (j.same_event_as or "").strip().upper().startswith("E"):  # 같은 목록 안 번호는 1차 결과 유지
+                j.same_event_as = first[j.idx].same_event_as
     except Exception as e:
         log.warning("2차 검토 실패 → 1차 판정 유지: %s", type(e).__name__)
         return {}
+    # 일주일 비교 (reviewtest): 같은 기사를 1차 모델에게도 물어 기록만 함
+    lv = lambda j: j.risk_level if j.is_about_company else "none"
+    reviewtest.compare("company", lambda: {i: (lv(j), j.rationale) for i, j in _review_call(client.with_options(timeout=60, max_retries=1), config.CLAUDE_MODEL, user_head, pick).items()},
+                       [{"idx": p["idx"], "who": who, "title": p["title"], "first": lv(first[p["idx"]]), "sonnet": lv(out[p["idx"]]), "why": out[p["idx"]].rationale} for p in pick if p["idx"] in out])
+    return out
 
 
 # ---------- 수원국 이벤트 뉴스 판정 ----------
@@ -378,31 +385,43 @@ def _event_examples(examples: dict | None) -> str:
     return "\n".join(lines) + "\n\n"
 
 
+def _review_events_call(client, model: str, items: list[dict], idxs: list[int], ex: str, drop: set[int]) -> set[int]:
+    """2차 판정 → 걸러 낼 idx 를 drop 에 더함 (중간에 실패해도 그때까지의 결과는 남음)"""
+    for start in range(0, len(idxs), 40):
+        part = idxs[start : start + 40]
+        payload = [{"idx": n, "country": items[i].get("country"), "date": items[i].get("date"), "title": items[i].get("title")} for n, i in enumerate(part)]
+        resp = client.messages.parse(
+            model=model,
+            max_tokens=4000,
+            system=EVENT_REVIEW_PROMPT,
+            output_config={"effort": config.CLAUDE_EFFORT},
+            messages=[{"role": "user", "content": f"오늘 날짜: {date.today().isoformat()}\n\n{ex}[기사 목록]\n{json.dumps(payload, ensure_ascii=False, indent=1)}\n\n모든 기사(idx)에 대해 keep 을 반환하세요."}],
+            output_format=EventKeepBatch,
+        )
+        usage.track(resp, model)
+        if resp.stop_reason == "refusal" or resp.parsed_output is None:
+            raise RuntimeError(f"Claude 응답 없음 (stop_reason={resp.stop_reason})")
+        for j in resp.parsed_output.results:
+            if 0 <= j.idx < len(part) and not j.keep:
+                drop.add(part[j.idx])
+    return drop
+
+
 def _review_events(client, items: list[dict], idxs: list[int], ex: str) -> set[int]:
     """2차 판정: 1차가 통과시킨 것만 REVIEW_MODEL 이 한 번 더 봄 → 걸러 낼 idx. 실패하면 빈 집합(1차 결과 유지)"""
     model, drop = config.REVIEW_MODEL, set()
     if not model or not idxs:
         return drop
     try:
-        for start in range(0, len(idxs), 40):
-            part = idxs[start : start + 40]
-            payload = [{"idx": n, "country": items[i].get("country"), "date": items[i].get("date"), "title": items[i].get("title")} for n, i in enumerate(part)]
-            resp = client.messages.parse(
-                model=model,
-                max_tokens=4000,
-                system=EVENT_REVIEW_PROMPT,
-                output_config={"effort": config.CLAUDE_EFFORT},
-                messages=[{"role": "user", "content": f"오늘 날짜: {date.today().isoformat()}\n\n{ex}[기사 목록]\n{json.dumps(payload, ensure_ascii=False, indent=1)}\n\n모든 기사(idx)에 대해 keep 을 반환하세요."}],
-                output_format=EventKeepBatch,
-            )
-            usage.track(resp, model)
-            if resp.stop_reason == "refusal" or resp.parsed_output is None:
-                raise RuntimeError(f"Claude 응답 없음 (stop_reason={resp.stop_reason})")
-            for j in resp.parsed_output.results:
-                if 0 <= j.idx < len(part) and not j.keep:
-                    drop.add(part[j.idx])
+        _review_events_call(client, model, items, idxs, ex, drop)
     except Exception as e:
         log.warning("수원국 이벤트 2차 판정 실패: %s", type(e).__name__)
+        return drop
+
+    def ask():  # 일주일 비교 (reviewtest): 기록만 함
+        out = _review_events_call(client.with_options(timeout=60, max_retries=1), config.CLAUDE_MODEL, items, idxs, ex, set())
+        return {i: ("drop" if i in out else "keep", "") for i in idxs}
+    reviewtest.compare("geo", ask, [{"idx": i, "who": items[i].get("country") or "", "title": items[i].get("title"), "first": "keep", "sonnet": "drop" if i in drop else "keep"} for i in idxs])
     return drop
 
 

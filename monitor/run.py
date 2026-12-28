@@ -360,7 +360,8 @@ def _quota_exceeded(e: Exception) -> bool:
 if __name__ == "__main__":
     try:
         code = main()
-        from . import usage
+        from . import reviewtest, usage
+        reviewtest.save()
         usage.flush()
         sys.exit(code)
     except Exception as e:
