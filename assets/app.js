@@ -3301,7 +3301,8 @@ function runSummary(r) {
     : r.kind === "report" ? [d.error ? "발송 실패" : d.items != null && `이슈 ${d.items}건`, d.to && `받는 사람 ${[].concat(d.to).length}명`, d.test && "테스트"]
     : r.kind === "dart" ? [d.count != null && `기업 ${Number(d.count).toLocaleString()}개`]
     : r.kind === "dartfill" ? [d.count != null && `대상 ${d.count}`, `채움 ${d.filled || 0}`, `고르기 ${d.choose || 0}`, `DART에 없음 ${d.none || 0}`, d.seconds != null && `${Math.round(d.seconds)}초`]
-    : r.kind === "rejudge" ? [d.targets != null && `대상 ${d.targets}건`, d.updated != null && `갱신 ${d.updated}건`, d.failed ? `못 받음 ${d.failed}건` : ""] : [];
+    : r.kind === "rejudge" ? [d.targets != null && `대상 ${d.targets}건`, d.updated != null && `갱신 ${d.updated}건`, d.failed ? `못 받음 ${d.failed}건` : ""]
+    : r.kind === "reviewtest" ? [["업체", d.company], ["수원국", d.geo]].map(([t, x]) => x?.n && `${t} ${x.n}건 중 다름 ${x.diff}건`) : [];
   return [...parts.filter(Boolean), errs ? `오류 ${errs}건` : ""].filter(Boolean).join(" · ");
 }
 // 오류 문장 → 출처·내용별로 묶기 ("업체 / 조달청 부정당제재: Read timed out" → 조달청 부정당제재 · 응답 지연 · 업체 목록)
@@ -3324,7 +3325,7 @@ const errHint = (msg) => /timed? ?out|timeout|시간 초과/i.test(msg) ? "응�
   : /50[0-9]|bad gateway|unavailable/i.test(msg) ? "상대 서버 일시 오류: 다음 스캔 때 다시 확인합니다"
   : /판정을 주지 않음|예전 등급/.test(msg) ? "등급이 바뀌지 않았을 뿐 이슈는 그대로 보입니다: 따로 할 일은 없습니다" : "";
 function renderAdvanced() {
-  const KIND = { scan: "스캔", report: "메일 발송", dart: "DART 기업목록 갱신", dartfill: "DART 일괄 조회", dartlookup: "DART 찾기 (업체 추가)", rejudge: "재판정(새 등급 기준)" };
+  const KIND = { scan: "스캔", report: "메일 발송", dart: "DART 기업목록 갱신", dartfill: "DART 일괄 조회", dartlookup: "DART 찾기 (업체 추가)", rejudge: "재판정(새 등급 기준)", reviewtest: "2차 비교" };
   renderConnections();
   renderUsage();
   // 실행 기록은 모두 보관됨: 첫 화면은 10건만 읽고, 고급을 열면 최근 40건을 한 번 더 읽어 스크롤로 보여 줌
@@ -3339,6 +3340,12 @@ function renderAdvanced() {
     // 예전 재판정 기록은 오류 내용이 없음 → 무슨 뜻인지 설명으로 대신
     if (!r.ok && !errs.length && r.kind === "rejudge") errs = [` / AI 재판정: AI가 기사 ${d.failed || 0}건에 판정을 주지 않음: 그 기사는 예전 등급 그대로 두고 다음 아침에 다시 시도합니다 (3번까지)`];
     const head = `<span class="badge ${r.ok ? "none" : "orange"}">${r.ok ? "정상" : "오류"}</span><b>${esc(KIND[r.kind] || r.kind)}</b><span class="t">${esc(String(r.at || "").slice(5, 16))}</span><span class="s">${esc(runSummary(r))}</span>`;
+    if (r.kind === "reviewtest" && d.diffs?.length) { // 2차 판정 비교(monitor/reviewtest.py): Sonnet 과 Haiku 의 답이 다른 기사만
+      const LV = { red: "경고", orange: "주의", yellow: "참고", none: "관련 없음", keep: "남김", drop: "뺌" };
+      return `<details class="run run-err"><summary>${head}<span class="go">보기</span></summary><div class="err-list">${d.diffs.map((x) => `<div class="err">
+        <div><b>${esc(x.who)}</b> <span class="muted">· 1차 ${LV[x.first]} · Sonnet ${LV[x.sonnet]} · Haiku ${LV[x.haiku]}</span></div><div>${esc(x.title)}</div>
+        ${x.why_sonnet ? `<div class="msg">Sonnet: ${esc(x.why_sonnet)}</div>` : ""}${x.why_haiku ? `<div class="msg">Haiku: ${esc(x.why_haiku)}</div>` : ""}</div>`).join("")}</div></details>`;
+    }
     if (!errs.length) return `<div class="run">${head}</div>`;
     return `<details class="run run-err"><summary>${head}<span class="go">오류 보기</span></summary><div class="err-list">${errGroups(errs).map((g) => {
       const hint = errHint(g.msg);
