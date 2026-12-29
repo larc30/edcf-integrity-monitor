@@ -86,7 +86,7 @@ projects{name,country,team,owner,status(done=완료),lat,lng,site,site_en,alert_
 
 ## AI 판정 (monitor/analyzer.py)
 - 1차 Claude(config.CLAUDE_MODEL, 기본 Haiku) → 경고·주의로 본 기사만 REVIEW_MODEL(기본 Sonnet)이 더 엄격히 재판정('claude+review'). 키가 없거나 실패하면 RULE_KEYWORDS 규칙.
-- 2차 판정 비교(2026-12-28 사용자, 비용 줄이기 검토: 2차를 Haiku 로 내려도 되는지 · monitor/reviewtest.py): 2027-01-04 까지 2차 대상 기사를 Haiku 에게도 물어 다른 것만 실행 기록(runs kind reviewtest)과 로그 '2차 비교'(건수 · pairs = 1차>Sonnet>Haiku)에 남김. 판정은 Sonnet 그대로. 끝나면 결과를 보고 정함 → 정한 뒤 reviewtest 코드(analyzer·run·app.js)는 걷어냄. Haiku 로 바꾸면 _review 의 '1차와 같은 모델이면 건너뜀' 조건도 고칠 것.
+- 2차 판정 비교(2026-12-28 사용자, 비용 줄이기 검토: 2차를 Haiku 로 내려도 되는지 · monitor/reviewtest.py): 2027-01-04 까지 2차 대상 기사를 Haiku 에게도 물어 다른 것만 실행 기록(runs kind reviewtest)과 로그 '2차 비교'(건수 · pairs = 1차>Sonnet>Haiku)에 남김. 판정은 Sonnet 그대로. 첫날(12-29) 업체 6건 중 3건이 달랐는데 모두 이미 모은 사건의 중복 기사를 Haiku 가 낮춘 것 → 12-30 부터 Haiku 에게만 REVIEW_TEST_NOTE(중복이어도 등급 그대로)를 덧붙임. 끝나면 결과를 보고 정함 → 정한 뒤 reviewtest 코드(analyzer·run·app.js)는 걷어냄. Haiku 로 바꾸면 _review 의 '1차와 같은 모델이면 건너뜀' 조건도 고치고 REVIEW_TEST_NOTE 를 REVIEW_NOTE 에 합칠 것.
 - AI 에 보내는 업체 정보는 업체명·영문명·별칭·보조키워드·대표자·국가만(참여 사업명·역할·단계는 2026-12-01 뺌: 판정에 안 쓰였음).
 - 기준 요지: 다른 법인(모회사·계열사)의 처분은 참고 이하 · 확정된 처분은 시작 전이어도 경고 · 논란·소송 제기·대위변제는 참고 · 입찰·계약·청렴과 무관한 지배구조·공시 위반의 시정명령·과태료는 참고(담합·하도급·부당지원 과징금은 주의) · 칼럼·시황·특징주·기획 기사는 none.
 - 계속 배우기: 모든 업체의 ✓/✕ 사례(analyzer.SHARED)와 그것을 요약한 판정 지침(meta/ai_guide.auto, 주 1회 · 비어 있으면 다음 스캔에서 다시)을 판정마다 함께 줌. ✕ 의 이유·메모도 예시에 감. 자동 정리·일괄 정리는 사례에서 뺌.

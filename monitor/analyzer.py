@@ -254,12 +254,17 @@ REVIEW_NOTE = """
 - same_event_as 는 [이미 수집된 이 업체 이슈]의 E번호만 쓰세요 (이번 목록 번호는 쓰지 마세요)."""
 
 
-def _review_call(client, model: str, user_head: str, pick: list[dict]) -> dict:
+# 비교용(reviewtest) 1차 모델에게만 덧붙임 (2026-12-29: 이미 모은 사건의 후속 기사를 '중복'이라며 none 으로 낮췄음)
+REVIEW_TEST_NOTE = """
+- 이미 수집된 사건의 후속·중복 기사라는 이유로 등급을 낮추지 마세요. 그 사건 자체의 등급을 그대로 주고, 같은 사건이라는 것은 same_event_as 의 E번호로만 표시하세요."""
+
+
+def _review_call(client, model: str, user_head: str, pick: list[dict], note: str = "") -> dict:
     """2차 판정 한 번 → {idx: 판정}. 응답이 없으면 {}"""
     resp = client.messages.parse(
         model=model,
         max_tokens=8000,
-        system=SYSTEM_PROMPT + REVIEW_NOTE,
+        system=SYSTEM_PROMPT + REVIEW_NOTE + note,
         messages=[{"role": "user", "content": user_head + f"[기사 목록]\n{json.dumps(pick, ensure_ascii=False, indent=1)}\n\n모든 기사(idx)에 대해 판정 결과를 반환하세요."}],
         output_format=BatchJudgement,
     )
@@ -288,7 +293,7 @@ def _review(client, user_head: str, payload: list[dict], first: dict, who: str =
         return {}
     # 일주일 비교 (reviewtest): 같은 기사를 1차 모델에게도 물어 기록만 함
     lv = lambda j: j.risk_level if j.is_about_company else "none"
-    reviewtest.compare("company", lambda: {i: (lv(j), j.rationale) for i, j in _review_call(client.with_options(timeout=60, max_retries=1), config.CLAUDE_MODEL, user_head, pick).items()},
+    reviewtest.compare("company", lambda: {i: (lv(j), j.rationale) for i, j in _review_call(client.with_options(timeout=60, max_retries=1), config.CLAUDE_MODEL, user_head, pick, REVIEW_TEST_NOTE).items()},
                        [{"idx": p["idx"], "who": who, "title": p["title"], "first": lv(first[p["idx"]]), "sonnet": lv(out[p["idx"]]), "why": out[p["idx"]].rationale} for p in pick if p["idx"] in out])
     return out
 
