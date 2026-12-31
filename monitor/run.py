@@ -239,12 +239,29 @@ def process_queue() -> int:
     return 0
 
 
+def _missed_daily() -> bool:
+    """오늘 아침 실행이 빠졌으면 True (요청 확인 작업이 대신 돌림 · 하루 한 번만).
+    2026-12-31: GitHub 가 2시간 반 동안 실행을 시작하지 못하는 사이, 기다리던 아침 실행이 뒤에 온 요청 확인에 밀려 취소됐음
+    (concurrency 는 기다리는 자리가 하나뿐). 실행은 한 번에 하나씩만 돌므로 아침 실행이 도는 중에 여기로 오지는 않음"""
+    now = store.now_kst()
+    if not 8 <= now.hour < 18:
+        return False
+    snap = store.db().collection("meta").document("status").get()
+    st = (snap.to_dict() or {}) if snap.exists else {}
+    today = now.strftime("%Y-%m-%d")
+    if (st.get("last_daily_at") or "")[:10] == today or (st.get("daily_retry_at") or "")[:10] == today:
+        return False
+    store.update("meta", "status", {"daily_retry_at": store.now_str()})  # 먼저 적음: 도중에 실패해도 5분마다 되풀이하지 않게
+    return True
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("task", choices=["daily", "queue", "scan", "preview", "report", "report-test", "dart", "geo", "check"])
     p.add_argument("--companies", default="")
     p.add_argument("--test-to", default="")
     a = p.parse_args()
+    catchup = False
 
     if a.task == "queue":
         # Apps Script 5분 확인(tick)이 살아 있는지 대시보드에서 보이도록 (GitHub 자체 예약은 schedule 이벤트)
@@ -253,7 +270,11 @@ def main() -> int:
                 store.update("meta", "status", {"last_tick_at": store.now_str()})
             except Exception as e:
                 log.warning("tick 기록 실패: %s", type(e).__name__)
-        return process_queue()
+        code = process_queue()
+        if not _missed_daily():
+            return code
+        log.info("오늘 아침 실행이 없어서 지금 대신 돌림")
+        a.task, a.companies, a.test_to, catchup = "daily", "", "auto", True
 
     if a.task == "dart":
         log.info("DART 기업목록 %d개 저장", sync_dart())
@@ -268,7 +289,7 @@ def main() -> int:
         # GitHub 예약(07:30)은 몇 시간씩 늦게 오기도 함: 한국시간 6~10시(9:59까지)에 온 것만 아침 실행으로 인정
         # (2026-12-03: 하루 늦게 새벽 2:39에 와서 아침 실행이 되는 바람에 07시대 Apps Script daily 가 '이미 끝남'으로 건너뜀)
         hour = store.now_kst().hour
-        if os.getenv("GITHUB_EVENT_NAME") == "schedule" and not (6 <= hour < 10):
+        if os.getenv("GITHUB_EVENT_NAME") == "schedule" and not catchup and not (6 <= hour < 10):
             log.info("GitHub 예약이 아침 시간(6~10시)이 아닌 %d시에 와서 건너뜀", hour)
             return 0
         snap = store.db().collection("meta").document("status").get()
